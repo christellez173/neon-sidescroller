@@ -1,0 +1,2 @@
+{ "name": "Neon Overdrive X", "short_name": "NeonOX", "display": "fullscreen", "orientation": "landscape",
+  "background_color": "#07070f", "theme_color": "#07070f", "start_url": "./index.html", "icons": [] }

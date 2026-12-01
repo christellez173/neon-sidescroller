@@ -1,0 +1,17 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 891, height: 412 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
+await page.goto('http://localhost:8765/index.html?play=1'); await page.waitForTimeout(500);
+await page.evaluate(() => { const p = NOX.scene.player; p.x = 66 * 24; p.y = 12 * 24 - 10; NOX.scene.enemies.forEach(e => e.alive = false); window.LOG = []; const o = p.update.bind(p); p.update = (dt, i, g) => { o(dt, i, g); LOG.push(`${p.state} x=${p.x.toFixed(0)} vx=${p.vx.toFixed(0)} vy=${p.vy.toFixed(0)}`); }; });
+await page.waitForTimeout(300);
+const b = await page.evaluate(() => Object.fromEntries(NOX.input.buttons.map(b => [b.id, { x: b.x, y: b.y }])));
+const S = { x: 120, y: 300 };
+await touch('touchStart', [{ ...S, id: 1 }]); await touch('touchMove', [{ x: S.x + 50, y: S.y, id: 1 }]); await page.waitForTimeout(200);
+await touch('touchStart', [{ x: S.x + 50, y: S.y, id: 1 }, { ...b.dash, id: 2 }]); await page.waitForTimeout(80);
+await touch('touchMove', [{ x: S.x + 50, y: S.y, id: 1 }, { x: (b.dash.x + b.jump.x) / 2, y: (b.dash.y + b.jump.y) / 2, id: 2 }]);
+await touch('touchMove', [{ x: S.x + 50, y: S.y, id: 1 }, { ...b.jump, id: 2 }]); await page.waitForTimeout(500);
+await touch('touchEnd', []);
+const L = await page.evaluate(() => LOG); console.log(L.filter((_, i) => i % 3 === 0).slice(8, 40).join('\n'));
+await browser.close();

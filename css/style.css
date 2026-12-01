@@ -1,0 +1,9 @@
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #07070f; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#game { display: block; position: fixed; left: 0; top: 0; touch-action: none; image-rendering: pixelated; }
+#rotate { display: none; position: fixed; inset: 0; background: #07070f; color: #19f0ff; font: bold 16px monospace; z-index: 10;
+  align-items: center; justify-content: center; flex-direction: column; text-align: center; letter-spacing: 2px; }
+#rotate div { font-size: 64px; color: #ff2bd6; animation: spin 2s linear infinite; }
+@keyframes spin { to { transform: rotate(90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+#err { display: none; position: fixed; left: 8px; bottom: 8px; color: #ff3355; font: 12px monospace; z-index: 11; background: #000c; padding: 4px; }
