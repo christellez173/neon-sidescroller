@@ -1,0 +1,6 @@
+{
+  "appId": "com.christellez.neonoverdrivex",
+  "appName": "Neon Overdrive X",
+  "webDir": "www",
+  "android": { "backgroundColor": "#07070f" }
+}

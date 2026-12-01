@@ -21,7 +21,7 @@ export function buildFoundry() {
   r(0, 13, 40, 14);
   r(2, 9, 10, 9);                          // alcove roof
   r(10, 10, 10, 12, TILE_BARRIER);         // armored barrier
-  r(16, 10, 18, 10);                       // step platform
+  r(16, 10, 18, 12);                       // solid crate stack (no low ceiling to bonk under)
   r(22, 8, 24, 8);
   // --- pit with risk-reward Rapid Capacitor (dash-jump across, or use the mid platform)
   r(43, 11, 44, 11);

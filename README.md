@@ -58,53 +58,31 @@ js/stageselect.js  stage select
 js/save.js         localStorage persistence      js/audio.js  WebAudio synth sfx
 ```
 
-## Wrap for Android with Capacitor
-Requires Node 18+, Android Studio (SDK + a JDK 17 or 21, as your Capacitor version needs), and a device with USB debugging on.
+## Android app (Capacitor, already set up in this repo)
+The `android/` folder is a committed Capacitor 9 project: app ID `com.christellez.neonoverdrivex`, name **Neon Overdrive X**, locked to sensor-landscape, immersive fullscreen (system bars hidden, display-cutout aware), screen kept awake, and the VIBRATE permission. The web game stays at the repo root. `npm run build:web` copies it into `www/` (Capacitor's `webDir`, gitignored), and `npx cap sync android` pushes it into the native project.
 
+### Get the APK from GitHub
+* **Every push to `main`:** the *Android APK* workflow builds a signed release APK plus a debug APK and attaches both as a run artifact (Actions tab, open the run, then *Artifacts*).
+* **Every `v*` tag** (e.g. `git tag v0.2.0 && git push --tags`): the same build, plus a GitHub Release with the APKs attached.
+* **Signing:** the release APK is signed with the repo's key from Actions secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), so new versions install over old ones. Without the secrets, the release APK is left unsigned.
+* **Browser version:** the *Web build* workflow deploys the game to GitHub Pages on every push to `main`.
+
+### Install on a Samsung phone
+1. On the phone, open the Release page in Chrome and tap `neon-overdrive-x-<version>.apk`.
+2. When it finishes, tap **Open**. If you're prompted, go to **Settings → Apps → Chrome → Install unknown apps → Allow** (or the same for **My Files** if you open it from Downloads).
+3. Tap **Install**. If Play Protect warns about an unknown developer, tap **More details → Install anyway**.
+4. Launch **Neon Overdrive X**. It starts in landscape fullscreen.
+
+### Build locally
+Requires Node 20+, JDK 21, and the Android SDK (platform 37; AGP downloads it if the licenses are accepted).
 ```bash
-# 1. Next to this folder, create a wrapper project
-mkdir neon-overdrive-android && cd neon-overdrive-android
-npm init -y
-npm i @capacitor/core @capacitor/cli @capacitor/android
-
-# 2. Copy the game in as the web dir (no build step needed)
-mkdir www && cp -r ../sidescroller/{index.html,css,js,manifest.webmanifest} www/
-
-# 3. Init + add Android
-npx cap init "Neon Overdrive X" com.example.neonoverdrivex --web-dir www
-npx cap add android
-npx cap sync android
+npm ci
+npm run sync                         # copy web game into android/
+cd android && ./gradlew assembleDebug  # -> app/build/outputs/apk/debug/app-debug.apk
+# or: npx cap open android  (Android Studio)  /  npx cap run android  (USB device)
 ```
-
-Then make it a fullscreen landscape game:
-
-1. **`android/app/src/main/AndroidManifest.xml`**: on the `<activity>`, add
-   `android:screenOrientation="sensorLandscape"` and keep
-   `android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"` so rotation doesn't reload the WebView.
-2. **Immersive fullscreen**: in `MainActivity.java` (or `.kt`), hide the system bars:
-   ```java
-   import android.os.Bundle;
-   import androidx.core.view.WindowCompat;
-   import androidx.core.view.WindowInsetsCompat;
-   import androidx.core.view.WindowInsetsControllerCompat;
-   import com.getcapacitor.BridgeActivity;
-
-   public class MainActivity extends BridgeActivity {
-     @Override public void onCreate(Bundle savedInstanceState) {
-       super.onCreate(savedInstanceState);
-       WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-       WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-       c.hide(WindowInsetsCompat.Type.systemBars());
-       c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-     }
-   }
-   ```
-   (Or use the `@capacitor/status-bar` plugin plus a community immersive-mode plugin.)
-3. Optional `capacitor.config.json` tweaks: `"android": { "backgroundColor": "#07070f" }`.
-4. Run on a device: `npx cap run android`, or `npx cap open android` and press ▶ in Android Studio.
-5. Release build: in Android Studio, **Build ▸ Generate Signed App Bundle / APK**. After changing game files, re-copy into `www/` and run `npx cap sync android`.
-
-Notes: localStorage saves persist inside the app's WebView storage. `navigator.vibrate` works in the WebView (Capacitor adds the VIBRATE permission with `@capacitor/haptics`, or add `<uses-permission android:name="android.permission.VIBRATE"/>`). The game already handles pause and release-all-touches on app background.
+For a signed release locally, set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`, then run `./gradlew assembleRelease`.
+After editing the game, run `npm run sync` again before building.
 
 ## Testing
 The vertical slice was verified with `node --check` on every module and with headless Chromium (Playwright) at an 891×412 landscape viewport with touch, DPR 3. The run checked: no console errors; multi-touch stick + thumb-roll dash-jump; charge, saber combo, and keyboard input; boss intro, phases, and defeat; Weapon Acquired; localStorage persistence after reload; Plasma Launcher melting the barrier; and pit death + retry. Screenshots are in `screenshots-review/`.

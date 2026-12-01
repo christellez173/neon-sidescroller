@@ -1,0 +1,92 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Check JS syntax
+        run: for f in js/*.js; do node --check "$f"; done
+
+      - name: Install + sync web assets into Android project
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Version info
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="0.1.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Decode signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing secret: release APK will be unsigned"
+          fi
+
+      - name: Build debug + release APKs
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out-apk/neon-overdrive-x-${{ steps.ver.outputs.name }}-debug.apk"
+          R=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          cp "$R" "out-apk/neon-overdrive-x-${{ steps.ver.outputs.name }}.apk"
+          ls -la out-apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neon-overdrive-x-${{ steps.ver.outputs.name }}
+          path: out-apk/*.apk
+
+      - name: GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Neon Overdrive X ${{ github.ref_name }}
+          files: out-apk/*.apk
+          body: |
+            Android build of the Neon Overdrive X vertical slice.
+            **Install:** download `neon-overdrive-x-${{ steps.ver.outputs.name }}.apk` on your phone, open it, and allow "Install unknown apps" for your browser/My Files when prompted.
+            The `-debug.apk` is a debuggable build (use only if you need Chrome remote debugging).
+            Play in the browser: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
