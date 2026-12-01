@@ -74,7 +74,7 @@ The `android/` folder is a committed Capacitor 9 project: app ID `com.christelle
 4. Launch **Neon Overdrive X**. It starts in landscape fullscreen.
 
 ### Build locally
-Requires Node 20+, JDK 21, and the Android SDK (platform 37; AGP downloads it if the licenses are accepted).
+Requires Node 24+ (Capacitor 9 CLI), JDK 21, and the Android SDK (platform 37; AGP downloads it if the licenses are accepted).
 ```bash
 npm ci
 npm run sync                         # copy web game into android/
