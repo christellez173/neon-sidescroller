@@ -62,5 +62,7 @@ export const sfx = {
   boom: () => { noise(0.4, 0.9); tone('sine', 120, 30, 0.4, 0.9); },
   pickup: () => { tone('square', 660, 1320, 0.12, 0.5); setTimeout(() => tone('square', 990, 1980, 0.14, 0.5), 90); },
   warn: () => tone('square', 520, 520, 0.25, 0.5),
+  shard: () => tone('sine', 1500, 2100, 0.05, 0.18),
+  levelUp: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f * 1.01, 0.16, 0.45), i * 90)); },
   charge: () => tone('sine', 200, 900, 0.3, 0.25),
 };

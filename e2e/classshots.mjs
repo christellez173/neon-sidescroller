@@ -39,14 +39,14 @@ const tp = (x, y) => page.evaluate(([x, y]) => { if (NOX.scene.sub === 'dead' ||
 // ---- idle
 await wait(800); await freezeWhen('p.state === "IDLE" && p.onGround'); await shot('idle');
 // ---- run
-await tp(20 * 24, 12 * 24 - 8); await wait(300);
+await tp(99 * 24, 20 * 24 - 8); await wait(300);
 await page.keyboard.down('ArrowRight'); await wait(300);
 await freezeWhen('p.state === "RUN" && p.vx > 120'); await shot('run');
 // ---- dash (ground) while holding right
 await key('KeyL', 40); await freezeWhen('p.state === "DASH" && p.stateTime > 0.06'); await shot('dash');
 await page.keyboard.up('ArrowRight'); await wait(500);
 // ---- 3-hit combo
-await tp(21 * 24, 12 * 24 - 8); await wait(400);
+await tp(100 * 24, 20 * 24 - 8); await wait(400);
 await key('KeyV', 40); await freezeWhen('p.action === "SLASH_1" && p.slashT > 0.05'); await shot('combo-1'); 
 await key('KeyV', 40); await freezeWhen('p.action === "SLASH_2" && p.slashT > 0.05').catch(() => {}); await shot('combo-2');
 await key('KeyV', 40); await freezeWhen('p.action === "SLASH_3" && p.slashT > 0.09').catch(() => {}); await shot('combo-3');
@@ -56,17 +56,17 @@ await key('KeyX', 40); await freezeWhen('p.shootPose > 0.12 && p.flashT > 0'); a
 await wait(400);
 // ---- max charge release -> heavy
 await page.keyboard.down('KeyX'); await wait(1900);
-{ const f = freezeWhen('p.heavyT > 0.1'); await page.keyboard.up('KeyX'); await f; } await shot('heavy-release'); await wait(600);
+{ const f = freezeWhen('p.flashMax && p.flashT > 0.06'); await page.keyboard.up('KeyX'); await f; } await shot('heavy-release'); await wait(600);
 // ---- jump / air dash / air slash
-await tp(21 * 24, 12 * 24 - 8); await wait(300);
+await tp(100 * 24, 20 * 24 - 8); await wait(300);
 await page.keyboard.down('Space'); await freezeWhen('p.state === "JUMP" && p.vy < -250 && p.vy > -330'); await shot('jump'); 
 await key('KeyV', 40); await freezeWhen('p.action === "AIR_SLASH" && p.slashT > 0.06').catch(() => {}); await shot('air-slash'); await page.keyboard.up('Space'); await wait(800);
-await tp(21 * 24, 8 * 24); await page.keyboard.down('ArrowRight'); await key('KeyL', 40); await freezeWhen('p.state === "AIR_DASH" && p.stateTime > 0.06').catch(() => {}); await shot('air-dash'); await page.keyboard.up('ArrowRight'); await wait(900);
-// ---- wall slide: gap between wall columns 57 and 62 (tiles), push into the left wall
-await tp(58 * 24 + 1, 8 * 24); await page.keyboard.down('ArrowLeft');
+await tp(100 * 24, 16 * 24); await page.keyboard.down('ArrowRight'); await key('KeyL', 40); await freezeWhen('p.state === "AIR_DASH" && p.stateTime > 0.06').catch(() => {}); await shot('air-dash'); await page.keyboard.up('ArrowRight'); await wait(900);
+// ---- wall slide: 2-wide chimney between pillar 74-75 and block 78 (tiles), push into the left wall
+await tp(76 * 24 + 1, 13 * 24); await page.keyboard.down('ArrowLeft');
 await freezeWhen('p.state === "WALL_SLIDE" && p.stateTime > 0.25').catch(() => {}); await shot('wall-slide'); await page.keyboard.up('ArrowLeft'); await wait(300);
 // ---- hurt / death
-await tp(21 * 24, 12 * 24 - 8); await wait(300);
+await tp(100 * 24, 20 * 24 - 8); await wait(300);
 await page.evaluate(() => { const s = NOX.scene; s.player.iframes = 0; s.player.hurt(4, -1, s); });
 await freezeWhen('p.state === "HURT" && p.stateTime > 0.12').catch(() => {}); await shot('hurt'); await wait(500);
 await page.evaluate(() => { const s = NOX.scene; s.player.iframes = 0; s.player.die(s, false); });

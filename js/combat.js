@@ -8,6 +8,7 @@ import { BLASTER, PAL } from './config.js';
 import { EL, multiplier } from './elements.js';
 import { drawGlow } from './fx.js';
 import { drawMidShot, drawMaxShot, spawnImpact } from './beamvfx.js';
+import { drawSprite, frameIdx, atlasReady } from './esprites.js';
 
 export const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 export const center = (e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
@@ -85,6 +86,22 @@ export class Projectile {
       drawGlow(ctx, this.x, this.y - h / 2, 30, PAL.hot, 0.9);
       ctx.fillStyle = PAL.fire; ctx.beginPath(); ctx.moveTo(this.x - 10, this.y); ctx.quadraticCurveTo(this.x, this.y - h * 1.2, this.x + 10, this.y); ctx.fill();
       ctx.fillStyle = PAL.white; ctx.beginPath(); ctx.moveTo(this.x - 4, this.y); ctx.quadraticCurveTo(this.x, this.y - h * 0.6, this.x + 4, this.y); ctx.fill();
+    } else if (this.kind === 'tshot') {
+      // turret plasma round (Warped City "shot" frames)
+      drawGlow(ctx, this.x, this.y, 10, this.deflected ? PAL.ok : PAL.fire, 0.7);
+      if (!(atlasReady('enemies') && drawSprite(ctx, 'enemies', 'shot', frameIdx('enemies', 'shot', t), this.x, this.y, { rot: a, tint: this.deflected ? PAL.ok : null }))) {
+        ctx.fillStyle = PAL.fire; ctx.fillRect(this.x - 4, this.y - 2, 8, 4);
+      }
+    } else if (this.kind === 'shell') {
+      drawGlow(ctx, this.x, this.y, 14, PAL.danger, 0.85);
+      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(a);
+      ctx.fillStyle = '#3a1520'; ctx.fillRect(-8, -4, 14, 8); ctx.fillStyle = PAL.danger; ctx.fillRect(2, -3, 6, 6); ctx.fillStyle = PAL.white; ctx.fillRect(5, -1, 3, 2);
+      ctx.restore();
+    } else if (this.kind === 'shock') {
+      const h = 14 + Math.sin(t * 40) * 3;
+      drawGlow(ctx, this.x, this.y, 18, PAL.fire, 0.8);
+      ctx.fillStyle = PAL.fire; ctx.beginPath(); ctx.moveTo(this.x - 9, this.y + 8); ctx.lineTo(this.x, this.y + 8 - h); ctx.lineTo(this.x + 9, this.y + 8); ctx.fill();
+      ctx.fillStyle = PAL.white; ctx.fillRect(this.x - 2, this.y + 2, 4, 6);
     } else if (this.kind === 'rain') {
       drawGlow(ctx, this.x, this.y, 12, PAL.hot, 0.8);
       ctx.fillStyle = PAL.fire; ctx.fillRect(this.x - 3, this.y - 10, 6, 14);

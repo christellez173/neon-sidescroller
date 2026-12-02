@@ -9,12 +9,14 @@ import { FX } from './fx.js';
 import { Backdrop } from './level.js';
 import { buildFoundry } from './stages.js';
 import { Player, drawPlayerPose } from './player.js';
-import { RiotShieldEnforcer, HoverDroneSniper } from './enemies.js';
+import { makeEnemy } from './enemies.js';
+import { LEVEL } from './leveling.js';
+import { drawSprite, frameIdx } from './esprites.js';
 import { IgnisVulture, drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
 import { overlap, center, findLockTarget } from './combat.js';
 import { spawnImpact, drawVfxAnims } from './beamvfx.js';
-import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, WHEEL_SLOTS } from './hud.js';
+import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, drawLevelUp, WHEEL_SLOTS } from './hud.js';
 import { writeSave } from './save.js';
 import { sfx } from './audio.js';
 
@@ -29,16 +31,19 @@ export class GameScene {
     this.cam = { x: 0, y: 0, w: app.viewW, h: 360, lead: 0 };
     this.bannerData = null; this.bossShown = false; this.bossBarFill = 0; this.boss = null;
     this.swapHeld = -1; this.wheelOpen = false; this.wheelSel = null; this.runTime = 0;
+    this.levelUp = null; this.miniBoss = null;
     this._buildActors();
-    if (opts.startAtBoss) { this.checkpoint = 1; const cp = this.level.checkpoints[1]; this.player.respawn(cp.x, cp.y); }
-    this.cam.x = this._camTarget();
+    if (opts.startAtBoss) { this.checkpoint = this.level.checkpoints.findIndex((c) => c.boss); const cp = this.level.checkpoints[this.checkpoint]; this.player.respawn(cp.x, cp.y); }
+    this.cam.x = this._camTarget(); this.cam.y = this._camTargetY();
     this.banner('STAGE 01 // NEON FOUNDRY', 'Find 4 cyber-modules. Defeat Ignis Vulture.', PAL.cyan);
   }
   enter() { this.input.mode = 'game'; }
   get inputLocked() { return this.sub !== 'play' || (this.boss && this.boss.state === 'dying'); }
 
   _buildActors() {
-    this.enemies = this.level.spawns.map((s) => s.type === 'enforcer' ? new RiotShieldEnforcer(s.x, s.y, s.patrol) : new HoverDroneSniper(s.x, s.y, s.patrol));
+    this.enemies = this.level.spawns.map(makeEnemy);
+    this.level.resetCrumbles(); this.level.lockActive = false; this.miniBoss = null; this.zoneEnemies = [];
+    this.zones = (this.level.locks || []).map((z) => ({ ...z, state: this.checkpoint >= 4 ? 'done' : 'idle', wave: -1 }));
     this.pickups = this.level.items.filter((i) => !this.collected.has(i.key)).map((i) => { const p = new Pickup(i.type, i.x, i.y, { id: i.id }); p.key = i.key; return p; });
     this.projectiles = []; this.boss = null; this.bossShown = false; this.bossBarFill = 0;
     this.level.gateLocked = false;
@@ -81,13 +86,17 @@ export class GameScene {
     if (this.boss) { if (this.boss.alive) this.boss.update(dt, this); if (this.boss.alive) this.bossBarFill = this.sub === 'bossIntro' ? this.bossBarFill : this.boss.hp / this.boss.maxHp; }
     this.bossTrail = this.bossTrail === undefined || this.bossBarFill >= this.bossTrail ? this.bossBarFill : Math.max(this.bossBarFill, this.bossTrail - 0.22 * dt);   // pale trail behind the boss bar
     this._updateProjectiles(dt);
+    this.level.stepCrumbles(dt, p, this.fx);
+    for (const e of this.enemies) if (e.alive && e.onGround) this.level.stepCrumbles(0, e, null);
+    this._updateZones();
+    if (this.levelUp) { this.levelUp.t -= dt; if (this.levelUp.t <= 0) this.levelUp = null; }
     for (const k of this.pickups) if (k.alive) k.update(dt, this);
     this.pickups = this.pickups.filter((k) => k.alive);
     this.enemies = this.enemies.filter((e) => e.alive || false);
 
     // checkpoints + arena trigger
     const cps = this.level.checkpoints;
-    for (let i = this.checkpoint + 1; i < cps.length; i++) if (p.x > cps[i].trigger) { this.checkpoint = i; this.fx.text(p.x, p.y - 12, 'CHECKPOINT', PAL.ok, 9); }
+    for (let i = this.checkpoint + 1; i < cps.length; i++) if (p.x > cps[i].trigger && p.onGround) { this.checkpoint = i; this.fx.text(p.x, p.y - 12, 'CHECKPOINT', PAL.ok, 9); this.fx.ring(p.x + p.w / 2, p.y + p.h / 2, PAL.ok, 30); writeSave(this.save); }
     const A = this.level.arena;
     if (!this.boss && this.sub === 'play' && p.x > A.trigger && p.alive) this._startBoss();
     this._updateCamera(dt);
@@ -155,6 +164,50 @@ export class GameScene {
     this.projectiles = this.projectiles.filter((q) => q.alive);
   }
 
+  // ---------------------------------------------------------------- XP / level-ups (js/leveling.js)
+  dropShards(x, y, xp) {
+    const n = Math.min(6, Math.max(1, Math.round(xp / 4))), per = xp / n;
+    for (let i = 0; i < n; i++) this.pickups.push(new Pickup('shard', x, y, { value: per }));
+  }
+  addXp(v) {
+    const p = this.player, pr = p.prog;
+    if (pr.lv >= LEVEL.max) return;
+    pr.xp += v;
+    while (pr.lv < LEVEL.max && pr.xp >= LEVEL.need(pr.lv)) {
+      pr.xp -= LEVEL.need(pr.lv); const before = { ...p.st }; pr.lv++;
+      p.applyLevel(); p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - before.maxHp) + Math.round(p.maxHp * 0.25)); p.stamina = p.st.stamina;
+      this.levelUp = { lv: pr.lv, t: 2.6, max: 2.6, lines: [
+        `+${p.maxHp - before.maxHp} HP`, `+${Math.round((p.st.saberDmg / before.saberDmg - 1) * 100)}% DMG`,
+        `+${p.st.stamina - before.stamina} STA`, `+${(p.st.luck - before.luck).toFixed(1)} LCK`] };
+      const c = center(p); this.fx.ring(c.x, c.y, PAL.cyan, 46); this.fx.ring(c.x, c.y, PAL.magenta, 30); this.fx.burst(c.x, c.y, PAL.cyan, 26, 200, 0.7, 3);
+      this.fx.haptic(30); sfx.levelUp();
+    }
+    if (pr.lv >= LEVEL.max) pr.xp = 0;
+    writeSave(this.save);
+  }
+
+  /** Combat zones: lock the walls, run the waves, unlock when the last wave dies. */
+  _updateZones() {
+    const p = this.player;
+    for (const z of this.zones) {
+      if (z.state === 'idle' && p.alive && p.x > z.trigger && p.x < z.x1) {
+        z.state = 'active'; z.wave = -1; this.level.lockActive = true; this.zoneEnemies = [];
+        this.banner('!! COMBAT ZONE !!', 'Walls sealed. Survive every wave.', PAL.danger, 1.8); sfx.warn(); this.fx.shake(0.3);
+      }
+      if (z.state !== 'active') continue;
+      if (this.zoneEnemies.every((e) => !e.alive)) {
+        z.wave++;
+        if (z.wave >= z.waves.length) {
+          z.state = 'done'; this.level.lockActive = false; this.miniBoss = null;
+          this.banner('ZONE CLEAR', 'The road to the foundry is open.', PAL.ok, 2); sfx.pickup(); continue;
+        }
+        this.zoneEnemies = z.waves[z.wave].map(makeEnemy);
+        for (const e of this.zoneEnemies) { this.enemies.push(e); const c = center(e); this.fx.ring(c.x, c.y, PAL.magenta, 30); this.fx.burst(c.x, c.y, PAL.magenta, 10, 120, 0.4, 2); if (e.boss) { this.miniBoss = e; this.banner('WARNING', e.name + ' INBOUND', PAL.danger, 2); this.fx.shake(0.5); } }
+        if (z.wave > 0 && !this.miniBoss) this.banner('WAVE ' + (z.wave + 1) + ' / ' + z.waves.length, '', PAL.fire, 1.2);
+      }
+    }
+  }
+
   _camTarget() {
     const p = this.player, c = this.cam, L = this.level;
     let x = p.x + p.w / 2 - c.w / 2 + c.lead;
@@ -164,11 +217,18 @@ export class GameScene {
     }
     return Math.max(0, Math.min(L.pxW - c.w, x));
   }
+  /** Vertical follow: rests at street level (pxH - 360) and climbs with the player in tower / rooftop sections. */
+  _camTargetY() {
+    const p = this.player, L = this.level, maxY = L.pxH - 360;
+    if (this.boss || this.sub === 'bossIntro') return maxY;
+    return Math.max(0, Math.min(maxY, p.y + p.h / 2 - 205));
+  }
   _updateCamera(dt) {
     const c = this.cam; c.w = this.app.viewW;
     c.lead += ((this.player.facing * 36) - c.lead) * Math.min(1, dt * 2.5);
     const tx = this._camTarget();
     c.x += (tx - c.x) * Math.min(1, dt * (this.boss ? 4 : 9));
+    const ty = this._camTargetY(); c.y += (ty - c.y) * Math.min(1, dt * (ty > c.y ? 7 : 4));
   }
 
   _startBoss() {
@@ -198,18 +258,18 @@ export class GameScene {
     this._buildActors();
     this.player.respawn(cp.x, cp.y);
     this.sub = 'play'; this.subT = 0; this.input.mode = 'game'; this.input.releaseAll();
-    this.cam.x = this._camTarget();
-    this.banner('RETRY', this.checkpoint ? 'Boss gate checkpoint' : 'Stage start', PAL.cyan, 1.2);
+    this.cam.x = this._camTarget(); this.cam.y = this._camTargetY();
+    this.banner('RETRY', cp.boss ? 'Boss gate checkpoint' : this.checkpoint ? 'Checkpoint ' + this.checkpoint : 'Stage start', PAL.cyan, 1.2);
   }
 
   // ================================================================ render
   render(ctx, W) {
     const c = this.cam, fx = this.fx, t = this.time;
-    this.backdrop.draw(ctx, c, t, W);
+    this.backdrop.draw(ctx, c, t, W, this.level.pxH - 360);
     ctx.save();
     ctx.translate(Math.round(-c.x + fx.shakeX + fx.kickX), Math.round(-c.y + fx.shakeY + fx.kickY));
-    const sx = Math.max(0, Math.floor(c.x)), sw = Math.min(this.level.pxW - sx, Math.ceil(W) + 2);
-    ctx.drawImage(this.level.art, sx, 0, sw, 360, sx, 0, sw, 360);
+    this.level.drawStatic(ctx, c, W);
+    this.level.drawProps(ctx, c, W);
     this.level.drawDynamic(ctx, c, t);
     // world hint signs
     ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
@@ -225,6 +285,7 @@ export class GameScene {
     }
     this.player.draw(ctx, t);
     for (const pr of this.projectiles) pr.draw(ctx, t);
+    for (const a of fx.sprAnims) drawSprite(ctx, a.atlas, a.name, frameIdx(a.atlas, a.name, a.t), a.x, a.y, { scale: a.scale });
     fx.drawParticles(ctx); drawVfxAnims(ctx, fx);
     if (this.sub === 'play') drawReticle(ctx, this.player, t);
     fx.drawTexts(ctx);
@@ -232,6 +293,7 @@ export class GameScene {
 
     drawHUD(ctx, this, W);
     drawBanner(ctx, this, W);
+    if (this.levelUp) drawLevelUp(ctx, this, W);
     if (this.sub === 'bossIntro') drawBossIntro(ctx, this, W, this.subT);
     if (this.sub === 'weaponGet') drawWeaponGet(ctx, this, W, this.subT, this.reward);
     if (this.sub === 'dead' && this.subT > 0.8) {

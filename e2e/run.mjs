@@ -53,9 +53,10 @@ console.log('kbd', await scene());
 // --- Boss: start at boss checkpoint, walk into arena via touch stick
 await page.goto(URL + '?boss=1'); await wait(700);
 // collect all 4 upgrade modules by teleporting onto them (exercises pickup -> banner -> HUD)
-for (const [tx, ty] of [[43.5, 8], [60, 4], [95, 4.5], [104, 3.2]]) { await page.evaluate(([tx, ty]) => { const p = NOX.scene.player; p.x = tx * 24 - 8; p.y = ty * 24 - 15; p.vx = p.vy = 0; p.iframes = 2; }, [tx, ty]); await wait(150); }
+const ups = await page.evaluate(() => NOX.scene.level.items.filter((i) => i.type === 'upgrade').map((i) => [i.x / 24, i.y / 24]));
+for (const [tx, ty] of ups) { await page.evaluate(([tx, ty]) => { const p = NOX.scene.player; p.x = tx * 24 - 8; p.y = ty * 24 - 15; p.vx = p.vy = 0; p.iframes = 2; }, [tx, ty]); await wait(150); }
 console.log('upgrades', JSON.stringify((await scene()).ups));
-await page.evaluate(() => { const g = NOX.scene; const cp = g.level.checkpoints[1]; g.player.x = cp.x; g.player.y = cp.y; g.player.vy = 0; g.cam.x = g._camTarget(); }); await wait(400);
+await page.evaluate(() => { const g = NOX.scene; const cp = g.level.checkpoints.find((c) => c.boss); g.player.x = cp.x; g.player.y = cp.y; g.player.vy = 0; g.cam.x = g._camTarget(); g.cam.y = g._camTargetY(); }); await wait(400);
 await touch('touchStart', [{ ...stick, id: 1 }]); await touch('touchMove', [{ x: stick.x + 55, y: stick.y, id: 1 }]);
 for (let i = 0; i < 40; i++) { await wait(100); const s = await scene(); if (s.sub === 'bossIntro') break; }
 await touch('touchEnd', []);
@@ -90,7 +91,7 @@ await page.goto(URL + '?play=1'); await wait(700);
 const unlocked = await page.evaluate(() => window.NOX.scene.player.unlocked);
 console.log('unlocked after reload', unlocked);
 // death handling: drop the player into the pit
-await page.evaluate(() => { const p = window.NOX.scene.player; p.x = 43 * 24; p.y = 13 * 24; p.vy = 300; });
+await page.evaluate(() => { const p = window.NOX.scene.player; p.x = 24 * 24 - 8; p.y = 21 * 24; p.vy = 300; });
 await wait(2200); console.log('dead?', await scene());
 await touch('touchStart', [{ x: 400, y: 200 }]); await touch('touchEnd', []); await wait(400);
 console.log('retry', await scene());

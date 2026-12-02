@@ -55,7 +55,7 @@ async function run(CLS, { gif } = {}) {
     NOX.scene.cam.x = NOX.scene._camTarget(); NOX.scene.projectiles = [];
   }, [x, y]);
 
-  await tp(21 * 24, 12 * 24 - 8); await wait(300);
+  await tp(100 * 24, 20 * 24 - 8); await wait(300);
 
   // hold charge through all tiers
   await page.keyboard.down('KeyX');
@@ -99,7 +99,7 @@ async function run(CLS, { gif } = {}) {
 
   if (gif) {
     // second max release, record frames for a short clip
-    await tp(18 * 24, 12 * 24 - 8); await wait(250);
+    await tp(97 * 24, 20 * 24 - 8); await wait(250);
     await page.keyboard.down('KeyX');
     await page.waitForFunction(() => { const p = NOX.scene.player; return p.charging && p.chargeTier() === 2; }, null, { timeout: 4000 }).catch(() => {});
     const dir = `${OUT}/_gif-${CLS}`;

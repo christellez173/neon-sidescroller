@@ -43,7 +43,7 @@ check('CLASS button reopens class select (with BACK)', (await scene()).name === 
 async function startAs(id) {
   await page.evaluate((id) => { localStorage.setItem('neonOverdriveX.save.v1', JSON.stringify({ classId: id })); }, id);
   await page.goto(URL + '?play=1'); await wait(1200);
-  await page.evaluate(() => { NOX.scene.enemies.length = 0; const p = NOX.scene.player; p.x = 21 * 24; p.y = 12 * 24 - 8; });
+  await page.evaluate(() => { NOX.scene.enemies.length = 0; const p = NOX.scene.player; p.x = 100 * 24; p.y = 20 * 24 - 8; });
   await wait(400); await page.evaluate(() => { window.__real = Math.random; });
 }
 await startAs('vagabond');
@@ -74,7 +74,7 @@ check('stamina regenerates', await page.evaluate(() => NOX.scene.player.stamina 
 
 // perfect dodge: dash then get hit inside the window
 async function dodgeTest(rand) {
-  await page.evaluate(() => { const p = NOX.scene.player; p.hp = p.maxHp; p.iframes = 0; p.stamina = p.st.stamina; p.exhausted = false; p.dashCd = 0; p.x = 21 * 24; p.y = 12 * 24 - 8; p.vx = 0; });
+  await page.evaluate(() => { const p = NOX.scene.player; p.hp = p.maxHp; p.iframes = 0; p.stamina = p.st.stamina; p.exhausted = false; p.dashCd = 0; p.x = 100 * 24; p.y = 20 * 24 - 8; p.vx = 0; });
   await wait(300);
   await page.evaluate((r) => { Math.random = () => r; }, rand);
   await page.keyboard.press('KeyL');
@@ -89,7 +89,7 @@ d = await dodgeTest(0.99);
 check('perfect-window hit still hurts on a failed roll', d.hp1 < d.hp0, JSON.stringify(d));
 // late hit (outside the window) always hurts
 await page.evaluate(() => { const p = NOX.scene.player; p.iframes = 0; p.hp = p.maxHp; Math.random = () => 0.5; });
-await wait(900); await page.evaluate(() => { const p = NOX.scene.player; p.iframes = 0; p.hp = p.maxHp; p.x = 21 * 24; });
+await wait(900); await page.evaluate(() => { const p = NOX.scene.player; p.iframes = 0; p.hp = p.maxHp; p.x = 100 * 24; });
 await page.keyboard.press('KeyL'); await wait(180);
 const late = await page.evaluate(() => { const s = NOX.scene, p = s.player, h0 = p.hp; p.hurt(5, -1, s); const r = { h0, h1: p.hp, st: p.state, stT: p.stateTime }; Math.random = window.__real; return r; });
 check('late dodge (after window) does not negate', late.h1 < late.h0 || late.st === 'HURT', JSON.stringify(late));
@@ -122,7 +122,7 @@ const drops = await page.evaluate(async () => {
   for (const L of [10, 3]) {
     const pl = { luck: L, upgrades: new Set() }; let pel = 0, cap = 0, up = 0; const N = 6000;
     for (let i = 0; i < N; i++) {
-      const game = { player: pl, pickups: [], fx: { explosion() {}, shake() {}, text() {} } }; new RiotShieldEnforcer(0, 0, [0, 10]).die(game);
+      const game = { player: pl, pickups: [], fx: { explosion() {}, shake() {}, text() {}, sprite() {} } }; new RiotShieldEnforcer(0, 0, [0, 10]).die(game);
       pel += game.pickups.some((k) => k.type === 'pellet'); cap += game.pickups.some((k) => k.type === 'capsule'); up += game.pickups.some((k) => k.type === 'upgrade');
     }
     out['luck' + L] = { pellet: +(pel / N).toFixed(3), capsule: +(cap / N).toFixed(3), upgrade: +(up / N).toFixed(3) };
@@ -130,6 +130,28 @@ const drops = await page.evaluate(async () => {
   return out;
 });
 check('luck 10 drops more pellets/capsules/modules than luck 3', drops.luck10.pellet > drops.luck3.pellet + 0.1 && drops.luck10.capsule > drops.luck3.capsule && drops.luck10.upgrade > drops.luck3.upgrade, JSON.stringify(drops));
+// ---------- v0.3 leveling: kill -> data shards -> XP -> level-up popup + stats; persisted per class
+await startAs('naked');
+await page.evaluate(() => { localStorage.setItem('neonOverdriveX.save.v1', JSON.stringify({ classId: 'naked' })); });
+await page.goto(URL + '?play=1'); await wait(1200);
+const lv0 = await page.evaluate(async () => {
+  const g = NOX.scene, p = g.player; p.hurt = () => {}; g.enemies.length = 0; p.x = 100 * 24; p.y = 20 * 24 - 8;
+  const { makeEnemy } = await import('./js/enemies.js');
+  const e = makeEnemy({ type: 'mech', x: 103 * 24, y: 21 * 24 }); g.enemies.push(e);
+  const before = { lv: p.level, hp: p.maxHp, dmg: p.st.saberDmg, luck: p.st.luck };
+  e.hp = 1; e.takeHit({ dmg: 50, element: 'slash', dir: 1, isSword: true }, g);
+  return { before, shards: g.pickups.filter((k) => k.type === 'shard').length };
+});
+check('enemy death drops data shards', lv0.shards >= 3, JSON.stringify(lv0));
+await wait(1500);
+const lv1 = await page.evaluate(() => { const g = NOX.scene, p = g.player; return { xp: p.prog.xp, lv: p.level }; });
+check('shards home in and grant XP', lv1.xp > 0 || lv1.lv > 1, JSON.stringify(lv1));
+const lv2 = await page.evaluate(() => { const g = NOX.scene, p = g.player; g.addXp(200); return { lv: p.level, hp: p.maxHp, dmg: +p.st.saberDmg.toFixed(3), luck: p.st.luck, popup: !!g.levelUp, lines: g.levelUp && g.levelUp.lines }; });
+check('level-up raises stats + shows popup', lv2.lv > lv0.before.lv && lv2.hp > lv0.before.hp && lv2.dmg > lv0.before.dmg && lv2.luck > lv0.before.luck && lv2.popup, JSON.stringify(lv2));
+await wait(300); await page.screenshot({ path: `${OUT}/level-up.png` });
+await page.goto(URL + '?play=1'); await wait(1000);
+const lv3 = await page.evaluate(() => ({ lv: NOX.scene.player.level, hp: NOX.scene.player.maxHp, saved: JSON.parse(localStorage.getItem('neonOverdriveX.save.v1')).levels }));
+check('level persists per class across reload', lv3.lv === lv2.lv && lv3.hp === lv2.hp && lv3.saved.naked && !lv3.saved.vagabond?.lv || lv3.saved.vagabond?.lv === 1, JSON.stringify(lv3));
 console.log('console errors/warnings:', errors.length ? errors : 'none');
 console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL PASS');
 await browser.close(); process.exit(fails.length || errors.length ? 1 : 0);

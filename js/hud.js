@@ -8,6 +8,7 @@ import { center } from './combat.js';
 import { drawGlow } from './fx.js';
 import { drawVulture } from './boss.js';
 import { drawPlayerPose } from './player.js';
+import { LEVEL } from './leveling.js';
 
 function vbar(ctx, x, y, value, max, color, ticks = 32, label = '') {
   const th = 3, gap = 1, h = ticks * (th + gap) + 4;
@@ -44,6 +45,10 @@ export function drawHUD(ctx, g, W) {
   soulsBar(ctx, cx, 28, stW, 6, p.stamina, p.stamina, p.st.stamina, ex ? '#a33' : '#3a9a3e', ex ? '#e77' : '#74e07a', '#000');
   ctx.font = 'bold 7px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(244,247,255,0.55)';
   ctx.fillText(p.cls.name, cx + hpW + 8, 20);
+  // level + XP: a small chip right of the stamina bar with a 2px data-shard bar under it (unobtrusive)
+  const lx = cx + stW + 8, max = p.level >= LEVEL.max, xk = max ? 1 : Math.min(1, p.prog.xp / LEVEL.need(p.level));
+  ctx.fillStyle = 'rgba(25,240,255,0.8)'; ctx.font = 'bold 7px monospace'; ctx.fillText(max ? 'LV MAX' : 'LV ' + p.level, lx, 34);
+  ctx.fillStyle = 'rgba(7,7,15,0.75)'; ctx.fillRect(lx + 30, 30, 40, 3); ctx.fillStyle = PAL.cyan; ctx.fillRect(lx + 30, 30, 40 * xk, 3);
   const w = p.weapon, cy = 44;
   // weapon chip
   ctx.fillStyle = 'rgba(7,7,15,0.75)'; ctx.fillRect(cx, cy, 128, 18);
@@ -78,7 +83,30 @@ export function drawHUD(ctx, g, W) {
     ctx.fillStyle = '#e9e2cf'; ctx.fillText(b.name || 'BOSS', bx, by - 7);
     soulsBar(ctx, bx, by, bw, 9, g.bossBarFill * b.maxHp, (g.bossTrail ?? g.bossBarFill) * b.maxHp, b.maxHp, '#a0301c', '#ee6a45');
   }
+  // mini-boss bar (combat zone): compact bar above the boss-bar slot
+  const mb = g.miniBoss;
+  if (mb && mb.alive && !b) {
+    const bw = Math.min(300, W - 200), bx = (W - bw) / 2, by = 334;
+    ctx.textAlign = 'left'; ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#e9e2cf'; ctx.fillText(mb.name, bx, by - 6);
+    soulsBar(ctx, bx, by, bw, 6, mb.hp, mb.hp, mb.maxHp, '#a0301c', '#ee6a45');
+  }
   if (g.wheelOpen) drawWheel(ctx, g, W);
+}
+
+/** LEVEL UP popup: centred card with the stat gains (shown ~2.6 s, sim keeps running). */
+export function drawLevelUp(ctx, g, W) {
+  const L = g.levelUp, age = L.max - L.t, k = Math.min(1, age * 5, L.t * 3);
+  const w = 200, h = 58, x = (W - w) / 2, y = 150 - (1 - Math.min(1, age * 4)) * 12;
+  ctx.globalAlpha = k;
+  drawGlow(ctx, W / 2, y + h / 2, 120, PAL.cyan, 0.25);
+  ctx.fillStyle = 'rgba(7,7,15,0.88)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = PAL.cyan; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = PAL.magenta; ctx.fillRect(x, y, w, 2);
+  ctx.textAlign = 'center'; ctx.font = 'bold 15px monospace'; ctx.fillStyle = Math.floor(age * 10) % 2 && age < 0.6 ? PAL.white : PAL.cyan;
+  ctx.fillText('LEVEL UP', W / 2, y + 18);
+  ctx.font = 'bold 9px monospace'; ctx.fillStyle = PAL.white; ctx.fillText(g.player.cls.name + '  LV ' + L.lv, W / 2, y + 31);
+  ctx.font = 'bold 8px monospace'; ctx.fillStyle = PAL.ok; ctx.fillText(L.lines.join('   '), W / 2, y + 47);
+  ctx.globalAlpha = 1;
 }
 
 export function drawReticle(ctx, p, time) {

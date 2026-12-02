@@ -10,6 +10,7 @@ import { StageSelectScene } from './stageselect.js';
 import { unlockAudio } from './audio.js';
 import { loadSprite } from './sprites.js';
 import { loadBeamVfx } from './beamvfx.js';
+import { loadAtlas } from './esprites.js';
 import { ClassSelectScene } from './classselect.js';
 import { CLASSES } from './classes.js';
 
@@ -79,4 +80,6 @@ window.addEventListener('error', (e) => { const d = document.getElementById('err
 // Sprites load async; the game starts immediately and swaps from the procedural hero when the atlas is ready.
 for (const c of new Set(CLASSES.map((k) => k.sprite))) loadSprite(c);
 loadBeamVfx();
+loadAtlas('enemies', 'assets/sprites/enemies/enemies.json');
+loadAtlas('city', 'assets/bg/city/city.json');
 window.NOX = new App();

@@ -23,7 +23,7 @@ export class FX {
   constructor() {
     this.hitstop = 0; this.trauma = 0; this.shakeX = 0; this.shakeY = 0;
     this.particles = []; this.texts = []; this.afterimages = []; this.flash = 0; this.flashColor = '#fff';
-    this.pool = []; this.slowK = 1; this.slowT = 0; this.kickX = 0; this.kickY = 0; this.anims = [];
+    this.pool = []; this.slowK = 1; this.slowT = 0; this.kickX = 0; this.kickY = 0; this.anims = []; this.sprAnims = [];
   }
   /** Freeze simulation for `t` seconds (keeps the max, never stacks). */
   stop(t) { this.hitstop = Math.max(this.hitstop, t); }
@@ -50,6 +50,8 @@ export class FX {
     this.burst(x, y, '#ff2bd6', 8 * scale, 140 * scale, 0.6, 2, 0, true);
     this.ring(x, y, '#ffffff', 34 * scale);
   }
+  /** One-shot atlas animation (esprites.js), e.g. enemy explosions. */
+  sprite(atlas, name, x, y, scale = 1, opts = {}) { this.sprAnims.push({ atlas, name, x, y, scale, t: 0, ...opts }); }
   ring(x, y, color, r) { this.particles.push({ ring: true, x, y, r, life: 0.3, max: 0.3, color }); }
   text(x, y, str, color = '#fff', size = 10, life = 0.9) { this.texts.push({ x, y, str, color, size, life, max: life }); }
   afterimage(snapshot) { this.afterimages.push({ ...snapshot, life: 0.22, max: 0.22 }); }
@@ -67,6 +69,7 @@ export class FX {
         const a = this.anims[i]; a.t += dt; a.life -= dt;
         if (a.life <= 0) this.anims.splice(i, 1);
       }
+      for (let i = this.sprAnims.length - 1; i >= 0; i--) { const a = this.sprAnims[i]; a.t += dt; if (a.t > (a.dur || 0.5)) this.sprAnims.splice(i, 1); }
     }
     if (frozen) return;
     for (let i = this.particles.length - 1; i >= 0; i--) {

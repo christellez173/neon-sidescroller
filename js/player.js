@@ -9,6 +9,7 @@
  */
 import { PHYS, PLAYER, BLASTER, SWORD, FEEL, PAL, STAMINA, DODGE, LUCK } from './config.js';
 import { classById } from './classes.js';
+import { leveledStats, levelOf } from './leveling.js';
 import { EL, WEAPONS } from './elements.js';
 import { Projectile, center, overlap } from './combat.js';
 import { drawGlow } from './fx.js';
@@ -26,6 +27,7 @@ export class Player {
   constructor(x, y, save) {
     this.kind = 'player';
     this.w = PLAYER.w; this.h = PLAYER.h;
+    this.prog = levelOf(save, classById(save.classId).id);
     this.setClass(save.classId);
     this.unlocked = save.unlocked.slice();
     this.upgrades = new Set();
@@ -34,7 +36,10 @@ export class Player {
     this.respawn(x, y);
   }
   /** Apply a class from the roster (js/classes.js). Called on construction; stats are read live from this.st. */
-  setClass(id) { this.cls = classById(id); this.st = this.cls.stats; this.maxHp = this.st.maxHp; sel.id = this.cls.sprite; }
+  setClass(id) { this.cls = classById(id); this.applyLevel(); sel.id = this.cls.sprite; }
+  /** Recompute stats from the class + current level (js/leveling.js). Live code reads this.st. */
+  applyLevel() { this.st = leveledStats(this.cls, this.prog ? this.prog.lv : 1); this.maxHp = this.st.maxHp; }
+  get level() { return this.prog ? this.prog.lv : 1; }
   get luck() { return this.st.luck; }
   respawn(x, y) {
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.facing = 1;

@@ -13,6 +13,7 @@
  *   dashSpeed    x dash speed                        dashTime     x dash duration (distance = speed x time)
  *   dashCooldown seconds between dashes              airDashes    air dashes per jump
  *   stamina / staminaRegen / staminaCost(x)          luck 0-10    crit, drops, dodge, last stand (config.js LUCK)
+ * growth: per-level gains from data-shard XP (js/leveling.js): hp (+max HP), dmg (+x saber & blaster), stamina, luck.
  * Visual: heroPx (raw sprite height, for the preview), sprite (atlas id in assets/sprites/<id>/), muzzle {x, y} (px forward of centre / px above feet), fists (draw punches).
  */
 export const CLASSES = [
@@ -24,6 +25,7 @@ export const CLASSES = [
     stats: { maxHp: 28, dmgTaken: 1.0, knockResist: 0, iframes: 1.1, saberDmg: 1.0, saberSpeed: 1.3, reach: 1.0, deflectPad: 14, deflectWindow: 0.10,
       blasterDmg: 0.7, chargeTime: 1.15, runSpeed: 1.08, jumpVel: 1.03, dashSpeed: 1.1, dashTime: 1.0, dashCooldown: 0.10, airDashes: 2,
       stamina: 100, staminaRegen: 60, staminaCost: 0.9, luck: 3 },
+    growth: { hp: 2, dmg: 0.05, stamina: 4, luck: 0.3 },
   },
   {
     id: 'striker', name: 'STRIKER', title: 'GUNSLINGER BRUISER', color: '#ff7a3a', sprite: 'striker', heroPx: 33, blasterName: 'STRIKER GUN',
@@ -33,6 +35,7 @@ export const CLASSES = [
     stats: { maxHp: 40, dmgTaken: 0.9, knockResist: 0.35, iframes: 1.3, saberDmg: 0.85, saberSpeed: 0.9, reach: 1.05, deflectPad: 4, deflectWindow: 0,
       blasterDmg: 1.4, chargeTime: 0.7, runSpeed: 0.95, jumpVel: 1.0, dashSpeed: 0.9, dashTime: 0.9, dashCooldown: 0.40, airDashes: 1,
       stamina: 90, staminaRegen: 45, staminaCost: 1.0, luck: 3 },
+    growth: { hp: 3, dmg: 0.05, stamina: 3, luck: 0.2 },
   },
   {
     id: 'naked', name: 'NAKED', title: 'THE DEPRIVED', color: '#ff2bd6', sprite: 'naked', heroPx: 21, blasterName: 'FINGER FLICK', fists: true,
@@ -42,6 +45,7 @@ export const CLASSES = [
     stats: { maxHp: 18, dmgTaken: 1.4, knockResist: -0.2, iframes: 1.0, saberDmg: 0.45, saberSpeed: 1.15, reach: 0.65, deflectPad: 0, deflectWindow: 0,
       blasterDmg: 0.3, chargeTime: 1.0, runSpeed: 1.0, jumpVel: 1.0, dashSpeed: 1.0, dashTime: 1.0, dashCooldown: 0.20, airDashes: 1,
       stamina: 70, staminaRegen: 50, staminaCost: 0.7, luck: 10 },
+    growth: { hp: 2, dmg: 0.09, stamina: 4, luck: 0.5 },   // fists scale fastest so Naked stays viable
   },
 ];
 
