@@ -1,6 +1,6 @@
 # NEON OVERDRIVE X — Vertical Slice
 
-A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, built as a **zero-dependency HTML5 Canvas + ES-modules** game (no build step, no external assets). It runs in mobile Chrome and wraps into an Android app with Capacitor.
+A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, built as a **zero-dependency HTML5 Canvas + ES-modules** game (no build step; character art is pre-packed under `assets/`). It runs in mobile Chrome and wraps into an Android app with Capacitor.
 
 * `docs/ARCHITECTURE.md`: state machines, weapon wheel, elemental damage matrix, all 4 enemies, 3 stages and 3 bosses
 * `docs/MOBILE_UX.md`: input buffering, coyote time, hit-stop/shake values, touch ergonomics, performance
@@ -14,6 +14,11 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Boss: Ignis Vulture**, with a WARNING + intro card, 3 phases, 5 telegraphed attacks and a filling health bar
 * **Weapon Acquired** sequence unlocks the **Plasma Launcher** (burn DoT, melts armored barriers) on the HUD wheel. It's saved to localStorage and shown on the stage select (3 stages)
 * Hit-stop, trauma screen shake, haptics, dash afterimages, death/retry from checkpoints, pause, and a procedural neon art style
+
+## v0.2.0: classes, stamina, luck
+* **Dark-Souls style CLASS SELECT** (first launch + CLASS button on stage select, saved): **Vagabond** (agile duelist), **Striker** (gunslinger bruiser) and **Naked** (fists, lowest stats, LUCK 10), plus locked `???` slots. Roster is data-driven (`js/classes.js`), see `docs/ARCHITECTURE.md` section 8.
+* **Real sprites** (pixramen's Vagabond, OcO's Striker; see `CREDITS.md`).
+* **Stamina** for dashes and melee only (shooting is free), **perfect dodge** (dash just before a hit, luck-boosted negate + slow-mo), **luck** (crits, drops, lucky dodge, last stand), **Souls-style HUD** (HP bar with draining trail, stamina bar, wide boss bar).
 
 ## Run it
 Any static file server works. ES modules need http://, not file://.

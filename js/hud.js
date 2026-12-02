@@ -2,7 +2,7 @@
  * hud.js — HUD (health / weapon energy / weapon chip / upgrades / boss bar), lock-on reticle,
  * radial weapon wheel, banners, boss intro card and Weapon Acquired card. Virtual-pixel space.
  */
-import { PAL, PLAYER } from './config.js';
+import { PAL } from './config.js';
 import { WEAPONS, UPGRADES } from './elements.js';
 import { center } from './combat.js';
 import { drawGlow } from './fx.js';
@@ -22,26 +22,46 @@ function vbar(ctx, x, y, value, max, color, ticks = 32, label = '') {
   if (label) { ctx.fillStyle = PAL.bg0; ctx.fillRect(x - 3, y + h + 2, 16, 11); ctx.fillStyle = color; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(label, x + 5, y + h + 10); }
 }
 
+/** Dark-Souls style bar: dark frame, pale trail behind the live fill. `trail` and `value` are 0..max. */
+function soulsBar(ctx, x, y, w, h, value, trail, max, fill, fillHi, trailCol = '#e8d9b0') {
+  ctx.fillStyle = 'rgba(4,4,10,0.85)'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = '#17121a'; ctx.fillRect(x, y, w, h);
+  const tw = Math.max(0, Math.min(1, trail / max)) * w, vw = Math.max(0, Math.min(1, value / max)) * w;
+  if (tw > vw) { ctx.fillStyle = trailCol; ctx.fillRect(x + vw, y, tw - vw, h); }
+  ctx.fillStyle = fill; ctx.fillRect(x, y, vw, h);
+  ctx.fillStyle = fillHi; ctx.fillRect(x, y, vw, Math.max(1, Math.floor(h * 0.35)));
+  ctx.strokeStyle = '#8a8f9c'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+  ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
+}
+
 export function drawHUD(ctx, g, W) {
-  const p = g.player;
-  vbar(ctx, 12, 30, p.hp, PLAYER.maxHp, p.hp <= 8 ? (Math.floor(g.time * 6) % 2 ? PAL.danger : PAL.fire) : PAL.cyan, 32, 'HP');
-  const w = p.weapon;
-  if (w.id !== 'blaster') vbar(ctx, 30, 30, p.energy[w.id], w.energy, w.color, 28, 'EN');
+  const p = g.player, cx = 14;
+  // --- Dark Souls style vitals: long red HP bar (length grows with max HP) + green stamina bar underneath
+  const hpW = Math.round(60 + p.maxHp * 3.4), stW = Math.round(50 + p.st.stamina * 1.1);
+  const low = p.hp <= p.maxHp * 0.25 && Math.floor(g.time * 5) % 2;
+  soulsBar(ctx, cx, 12, hpW, 10, p.hp, p.hpTrail, p.maxHp, low ? '#ff3a3a' : '#b01822', low ? '#ff9a9a' : '#e0414c');
+  const ex = p.exhausted && Math.floor(g.time * 8) % 2;
+  soulsBar(ctx, cx, 28, stW, 6, p.stamina, p.stamina, p.st.stamina, ex ? '#a33' : '#3a9a3e', ex ? '#e77' : '#74e07a', '#000');
+  ctx.font = 'bold 7px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(244,247,255,0.55)';
+  ctx.fillText(p.cls.name, cx + hpW + 8, 20);
+  const w = p.weapon, cy = 44;
   // weapon chip
-  const cx = w.id !== 'blaster' ? 50 : 32;
-  ctx.fillStyle = 'rgba(7,7,15,0.75)'; ctx.fillRect(cx, 10, 128, 18);
-  ctx.strokeStyle = w.color; ctx.lineWidth = 1; ctx.strokeRect(cx + 0.5, 10.5, 127, 17);
-  ctx.fillStyle = w.color; ctx.beginPath(); ctx.arc(cx + 9, 19, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'; ctx.fillText(w.name, cx + 18, 22);
+  ctx.fillStyle = 'rgba(7,7,15,0.75)'; ctx.fillRect(cx, cy, 128, 18);
+  ctx.strokeStyle = w.color; ctx.lineWidth = 1; ctx.strokeRect(cx + 0.5, cy + 0.5, 127, 17);
+  ctx.fillStyle = w.color; ctx.beginPath(); ctx.arc(cx + 9, cy + 9, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'; ctx.fillText(w.id === 'blaster' ? p.cls.blasterName : w.name, cx + 18, cy + 12);
+  if (w.id !== 'blaster') {   // special-weapon energy
+    ctx.fillStyle = '#1b2033'; ctx.fillRect(cx, cy + 20, 128, 4); ctx.fillStyle = w.color; ctx.fillRect(cx, cy + 20, 128 * Math.max(0, p.energy[w.id]) / w.energy, 4);
+  }
   // charge meter
   if (p.charging && w.id === 'blaster') {
     const ct = p.chargeTimes(), k = Math.min(1, p.charge / ct.max), tier = p.chargeTier();
-    ctx.fillStyle = '#1b2033'; ctx.fillRect(cx, 30, 128, 4);
-    ctx.fillStyle = tier === 2 ? PAL.magenta : tier === 1 ? PAL.cyan : PAL.cyanDim; ctx.fillRect(cx, 30, 128 * k, 4);
-    ctx.fillStyle = PAL.white; ctx.fillRect(cx + 128 * ct.mid / ct.max, 29, 1, 6);
+    ctx.fillStyle = '#1b2033'; ctx.fillRect(cx, cy + 20, 128, 4);
+    ctx.fillStyle = tier === 2 ? PAL.magenta : tier === 1 ? PAL.cyan : PAL.cyanDim; ctx.fillRect(cx, cy + 20, 128 * k, 4);
+    ctx.fillStyle = PAL.white; ctx.fillRect(cx + 128 * ct.mid / ct.max, cy + 19, 1, 6);
   }
   // upgrades
-  let ux = cx; const uy = 38;
+  let ux = cx; const uy = cy + 28;
   for (const id of Object.keys(UPGRADES)) {
     const u = UPGRADES[id], has = p.upgrades.has(id);
     ctx.globalAlpha = has ? 1 : 0.25; ctx.fillStyle = 'rgba(7,7,15,0.8)'; ctx.fillRect(ux, uy, 28, 11);
@@ -50,10 +70,13 @@ export function drawHUD(ctx, g, W) {
     ux += 31;
   }
   ctx.globalAlpha = 1;
-  // boss bar
+  // --- boss bar: wide Souls-style bar along the bottom with the boss's name above it
   const b = g.boss;
   if (b && (g.bossShown || g.sub === 'bossIntro')) {
-    vbar(ctx, W - 26, 52, g.bossBarFill * b.maxHp, b.maxHp, PAL.hot, 32, 'IV');
+    const bw = Math.min(460, W - 150), bx = (W - bw) / 2, by = 330;
+    ctx.textAlign = 'left'; ctx.font = 'bold 11px monospace'; ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillText(b.name || 'BOSS', bx + 1, by - 6);
+    ctx.fillStyle = '#e9e2cf'; ctx.fillText(b.name || 'BOSS', bx, by - 7);
+    soulsBar(ctx, bx, by, bw, 9, g.bossBarFill * b.maxHp, (g.bossTrail ?? g.bossBarFill) * b.maxHp, b.maxHp, '#a0301c', '#ee6a45');
   }
   if (g.wheelOpen) drawWheel(ctx, g, W);
 }

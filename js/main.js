@@ -8,6 +8,9 @@ import { loadSave } from './save.js';
 import { GameScene } from './game.js';
 import { StageSelectScene } from './stageselect.js';
 import { unlockAudio } from './audio.js';
+import { loadSprite } from './sprites.js';
+import { ClassSelectScene } from './classselect.js';
+import { CLASSES } from './classes.js';
 
 class App {
   constructor() {
@@ -24,6 +27,7 @@ class App {
     const params = new URLSearchParams(location.search);
     if (params.has('boss')) this.startStage('foundry', { startAtBoss: true });
     else if (params.has('play')) this.startStage('foundry');
+    else if (!this.save.classId) this.toClassSelect(false);   // first launch: pick a class
     else this.toStageSelect();
     this.acc = 0; this.last = performance.now(); this.fps = 60; this.showFps = params.has('fps');
     requestAnimationFrame((t) => this.frame(t));
@@ -48,6 +52,7 @@ class App {
   }
   toVirtual(p) { return { x: p.x / this.scale, y: p.y / this.scale }; }
   setScene(s) { this.scene = s; s.enter && s.enter(); }
+  toClassSelect(canBack = true) { this.setScene(new ClassSelectScene(this, canBack)); }
   toStageSelect() { this.setScene(new StageSelectScene(this)); }
   startStage(id, opts) { this.setScene(new GameScene(this, opts)); }
 
@@ -70,4 +75,6 @@ class App {
 }
 
 window.addEventListener('error', (e) => { const d = document.getElementById('err'); if (d) { d.style.display = 'block'; d.textContent = 'Error: ' + e.message; } });
+// Sprites load async; the game starts immediately and swaps from the procedural hero when the atlas is ready.
+for (const c of new Set(CLASSES.map((k) => k.sprite))) loadSprite(c);
 window.NOX = new App();

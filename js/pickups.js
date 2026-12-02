@@ -31,7 +31,7 @@ export class Pickup {
       sfx.pickup();
     } else {
       const heal = this.type === 'capsule' ? 16 : 4;
-      p.hp = Math.min(32, p.hp + heal); game.fx.text(cx, cy - 8, '+' + heal, PAL.ok, 10); game.fx.burst(cx, cy, PAL.ok, 10, 100, 0.4, 2); sfx.pickup();
+      p.hp = Math.min(p.maxHp, p.hp + heal); game.fx.text(cx, cy - 8, '+' + heal, PAL.ok, 10); game.fx.burst(cx, cy, PAL.ok, 10, 100, 0.4, 2); sfx.pickup();
     }
   }
   draw(ctx, time) {

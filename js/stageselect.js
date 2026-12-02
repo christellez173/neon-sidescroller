@@ -6,6 +6,7 @@ import { drawGlow } from './fx.js';
 import { drawVulture } from './boss.js';
 import { resetSave } from './save.js';
 import { sfx } from './audio.js';
+import { classById } from './classes.js';
 
 export class StageSelectScene {
   constructor(app) { this.app = app; this.input = app.input; this.sel = 0; this.t = 0; this.toast = null; this.cards = []; this.resetConfirm = 0; }
@@ -14,6 +15,7 @@ export class StageSelectScene {
     const cw = Math.min(210, (W - 60) / 3), gap = 12, total = cw * 3 + gap * 2, x0 = (W - total) / 2;
     this.cards = STAGES.map((s, i) => ({ s, x: x0 + i * (cw + gap), y: 92, w: cw, h: 168 }));
     this.resetBtn = { x: W - 100, y: 330, w: 88, h: 20 };
+    this.classBtn = { x: 12, y: 10, w: 150, h: 24 };
   }
   update(dt) {
     this.t += dt; this.resetConfirm = Math.max(0, this.resetConfirm - dt);
@@ -22,6 +24,8 @@ export class StageSelectScene {
     const W = this.app.viewW; this.layout(W);
     for (const tap of this.input.takeTaps()) {
       const v = this.app.toVirtual(tap);
+      const cb = this.classBtn;
+      if (v.x > cb.x && v.x < cb.x + cb.w && v.y > cb.y && v.y < cb.y + cb.h) { this.app.toClassSelect(true); continue; }
       const b = this.resetBtn;
       if (v.x > b.x && v.x < b.x + b.w && v.y > b.y && v.y < b.y + b.h) { this._reset(); continue; }
       this.cards.forEach((c, i) => { if (v.x > c.x && v.x < c.x + c.w && v.y > c.y && v.y < c.y + c.h) { this.sel = i; this._choose(); } });
@@ -30,6 +34,7 @@ export class StageSelectScene {
       if (k === 'left') this.sel = (this.sel + 2) % 3;
       if (k === 'right') this.sel = (this.sel + 1) % 3;
       if (k === 'confirm' || k === 'jump') this._choose();
+      if (k === 'up' || k === 'pause') this.app.toClassSelect(true);
     }
   }
   _reset() {
@@ -84,11 +89,15 @@ export class StageSelectScene {
       words.slice(0, 2).forEach((s, k) => ctx.fillText(s, x + 35, 299 + k * 9 - (words.length > 1 ? 0 : -4)));
       ctx.globalAlpha = 1;
     });
+    const cl = classById(save.classId), cb = this.classBtn;
+    ctx.fillStyle = 'rgba(14,16,34,0.92)'; ctx.fillRect(cb.x, cb.y, cb.w, cb.h); ctx.strokeStyle = cl.color; ctx.lineWidth = 1.5; ctx.strokeRect(cb.x + 0.5, cb.y + 0.5, cb.w - 1, cb.h - 1);
+    ctx.textAlign = 'left'; ctx.font = 'bold 8px monospace'; ctx.fillStyle = PAL.chromeDark; ctx.fillText('CLASS (TAP TO CHANGE)', cb.x + 6, cb.y + 9);
+    ctx.font = 'bold 10px monospace'; ctx.fillStyle = cl.color; ctx.fillText(cl.name + ' \u25B8', cb.x + 6, cb.y + 20); ctx.textAlign = 'center';
     const b = this.resetBtn;
     ctx.strokeStyle = this.resetConfirm > 0 ? PAL.danger : PAL.slate3; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
     ctx.fillStyle = this.resetConfirm > 0 ? PAL.danger : PAL.chromeDark; ctx.font = '8px monospace'; ctx.fillText('RESET SAVE', b.x + b.w / 2, b.y + 13);
     ctx.textAlign = 'left'; ctx.fillStyle = PAL.chromeDark; ctx.font = '8px monospace';
-    ctx.fillText(this.input.touchVisible ? 'TAP A STAGE' : '←/→ + ENTER   |   MOVE: ←→/AD  JUMP: Z/K/SPACE  BLAST: X/J  DASH: C/L  SABER: V/I  SWAP: Q (hold=wheel)', 12, 344);
+    ctx.fillText(this.input.touchVisible ? 'TAP A STAGE' : '←/→ + ENTER (↑ = CLASS)   |   MOVE: ←→/AD  JUMP: Z/K/SPACE  BLAST: X/J  DASH: C/L  SABER: V/I  SWAP: Q (hold=wheel)', 12, 344);
     if (this.toast) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(7,7,15,0.9)'; ctx.fillRect(W / 2 - 180, 240, 360, 22); ctx.fillStyle = PAL.fire; ctx.font = 'bold 9px monospace'; ctx.fillText(this.toast.text, W / 2, 255); }
   }
 }

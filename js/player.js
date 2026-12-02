@@ -7,11 +7,13 @@
  * Movement owns velocity; the action layer may scale it (ground slashes root you) but never
  * changes the move state, so you can dash-slash, wall-slide-shoot, charge while running, etc.
  */
-import { PHYS, PLAYER, BLASTER, SWORD, FEEL, PAL } from './config.js';
+import { PHYS, PLAYER, BLASTER, SWORD, FEEL, PAL, STAMINA, DODGE, LUCK } from './config.js';
+import { classById } from './classes.js';
 import { EL, WEAPONS } from './elements.js';
 import { Projectile, center, overlap } from './combat.js';
 import { drawGlow } from './fx.js';
 import { sfx } from './audio.js';
+import { spriteReady, pickFrame, drawFrame, sel } from './sprites.js';
 
 export const S = {
   IDLE: 'IDLE', RUN: 'RUN', JUMP: 'JUMP', FALL: 'FALL', DASH: 'DASH', AIR_DASH: 'AIR_DASH',
@@ -23,21 +25,29 @@ export class Player {
   constructor(x, y, save) {
     this.kind = 'player';
     this.w = PLAYER.w; this.h = PLAYER.h;
+    this.setClass(save.classId);
     this.unlocked = save.unlocked.slice();
     this.upgrades = new Set();
     this.energy = {}; for (const w of WEAPONS) this.energy[w.id] = w.energy;
     this.weaponIdx = 0;
     this.respawn(x, y);
   }
+  /** Apply a class from the roster (js/classes.js). Called on construction; stats are read live from this.st. */
+  setClass(id) { this.cls = classById(id); this.st = this.cls.stats; this.maxHp = this.st.maxHp; sel.id = this.cls.sprite; }
+  get luck() { return this.st.luck; }
   respawn(x, y) {
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.facing = 1;
     this.state = S.FALL; this.stateTime = 0; this.action = A.NONE; this.actionTime = 0;
     this.onGround = false; this.coyote = 0; this.wallCoyote = 0; this.lastWallDir = 0;
-    this.airDashes = PHYS.airDashes; this.dashT = 0; this.dashDir = 1; this.dashCarry = false; this.jumpCut = false;
-    this.wallDir = 0; this.wallLock = 0; this.hp = PLAYER.maxHp; this.iframes = 0; this.hurtT = 0;
+    this.airDashes = this.st.airDashes; this.dashT = 0; this.dashDir = 1; this.dashCarry = false; this.jumpCut = false;
+    this.wallDir = 0; this.wallLock = 0; this.hp = this.maxHp; this.hpTrail = this.hp; this.trailDelay = 0;
+    this.stamina = this.st.stamina; this.staminaDelay = 0; this.exhausted = false; this.dashCd = 0; this.lastStandUsed = false; this.noStamT = 0; this.touch = false;
+    this.iframes = 0; this.hurtT = 0;
     this.charge = 0; this.charging = false; this.cool = 0; this.shootPose = 0;
     this.combo = 0; this.slashT = 0; this.slashHit = new Set(); this.comboGrace = 0;
     this.lockTarget = null; this.alive = true; this.deadT = 0; this.trailT = 0; this.animT = 0;
+    // sprite-animation helpers (visual only)
+    this.airT = 0; this.landT = 0; this.runEndT = 0; this.airSeg = 0; this.lastAirAt = -9; this.blockT = 0; this.heavyT = 0; this.flashT = 0; this.flashMax = false; this.dustT = 0;
     for (const w of WEAPONS) this.energy[w.id] = w.energy;
   }
   get weapon() { return WEAPONS.find((w) => w.id === this.unlocked[this.weaponIdx % this.unlocked.length]) || WEAPONS[0]; }
@@ -45,7 +55,7 @@ export class Player {
   cycleWeapon(d = 1) { this.weaponIdx = (this.weaponIdx + d + this.unlocked.length) % this.unlocked.length; this.charge = 0; this.charging = false; }
   selectWeapon(id) { const i = this.unlocked.indexOf(id); if (i >= 0) { this.weaponIdx = i; this.charge = 0; this.charging = false; } }
   chargeTimes() {
-    const k = this.upgrades.has('overcharge') ? 0.65 : 1;
+    const k = (this.upgrades.has('overcharge') ? 0.65 : 1) * this.st.chargeTime;
     return { start: BLASTER.chargeStart, mid: BLASTER.midCharge * k, max: BLASTER.maxCharge * k };
   }
   chargeTier() { const c = this.chargeTimes(); return this.charge >= c.max ? 2 : this.charge >= c.mid ? 1 : 0; }
@@ -62,6 +72,16 @@ export class Player {
     this.cool = Math.max(0, this.cool - dt);
     this.shootPose = Math.max(0, this.shootPose - dt);
     this.wallLock = Math.max(0, this.wallLock - dt);
+    this.landT = Math.max(0, this.landT - dt); this.runEndT = Math.max(0, this.runEndT - dt); this.blockT = Math.max(0, this.blockT - dt);
+    this.heavyT = Math.max(0, this.heavyT - dt); this.flashT = Math.max(0, this.flashT - dt);
+    const prevState = this.state;
+    this.touch = !!input.touchVisible; this.dashCd = Math.max(0, this.dashCd - dt); this.noStamT = Math.max(0, this.noStamT - dt);
+    // stamina regen (only melee + dashes spend it; shooting is free)
+    this.staminaDelay = Math.max(0, this.staminaDelay - dt);
+    if (this.staminaDelay <= 0) this.stamina = Math.min(this.st.stamina, this.stamina + this.st.staminaRegen * dt);
+    if (this.exhausted && this.stamina >= this.st.stamina * STAMINA.exhaustedUntil) this.exhausted = false;
+    // Dark-Souls style HP trail: the pale bar lingers, then drains down to the real value
+    if (this.hpTrail > this.hp) { this.trailDelay -= dt; if (this.trailDelay <= 0) this.hpTrail = Math.max(this.hp, this.hpTrail - 14 * dt); } else this.hpTrail = this.hp;
 
     // ---------------------------------------------------------- HURT (no control)
     if (this.state === S.HURT) {
@@ -78,13 +98,13 @@ export class Player {
     if (!locked && mx !== 0 && !slashing && this.wallLock <= 0 && this.state !== S.DASH && this.state !== S.AIR_DASH) this.facing = Math.sign(mx);
 
     // ---------------------------------------------------------- DASH start (buffered)
-    if (!locked && input.buffered('dash', PHYS.dashBuffer) && this.state !== S.DASH && this.state !== S.AIR_DASH) {
+    if (!locked && this.dashCd <= 0 && input.buffered('dash', PHYS.dashBuffer) && this.state !== S.DASH && this.state !== S.AIR_DASH && this.canSpend(game)) {
       const dir = mx !== 0 ? Math.sign(mx) : this.facing;
       if (this.onGround) {
-        input.consume('dash'); this.dashDir = dir; this.facing = dir; this.dashT = PHYS.dashTime; this.setState(S.DASH); sfx.dash();
+        input.consume('dash'); this.spend(STAMINA.dash); this.dashDir = dir; this.facing = dir; this.dashT = PHYS.dashTime * this.st.dashTime; this.setState(S.DASH); sfx.dash();
         game.fx.sparks(this.x + this.w / 2 - dir * 8, this.y + this.h, -dir, PAL.chrome, 4);
       } else if (this.airDashes > 0 && this.state !== S.WALL_SLIDE) {
-        input.consume('dash'); this.airDashes--; this.dashDir = dir; this.facing = dir; this.dashT = PHYS.dashTime * 0.9; this.vy = 0; this.setState(S.AIR_DASH); sfx.dash();
+        input.consume('dash'); this.spend(STAMINA.dash); this.airDashes--; this.dashDir = dir; this.facing = dir; this.dashT = PHYS.dashTime * this.st.dashTime * 0.9; this.vy = 0; this.setState(S.AIR_DASH); sfx.dash();
       }
     }
 
@@ -94,7 +114,7 @@ export class Player {
       if (this.onGround || this.coyote > 0) {
         input.consume('jump');
         const fromDash = this.state === S.DASH || input.held.dash;
-        this.vy = -PHYS.jumpVel; this.coyote = 0; this.jumpCut = false; this.dashCarry = fromDash;
+        this.vy = -PHYS.jumpVel * this.st.jumpVel; this.coyote = 0; this.jumpCut = false; this.dashCarry = fromDash;
         if (this.state === S.DASH) this.dashT = 0;
         this.onGround = false; this.setState(S.JUMP); sfx.jump();
       } else if ((wallSide || this.wallCoyote > 0) && this.state !== S.AIR_DASH) {
@@ -103,7 +123,7 @@ export class Player {
         this.dashCarry = input.held.dash;                 // dash-wall-kick = longer kick (X7 style)
         this.vx = -wd * (this.dashCarry ? PHYS.dashJumpSpeed : PHYS.wallJumpVx);
         this.vy = -PHYS.wallJumpVy; this.wallLock = PHYS.wallJumpLock; this.facing = -wd; this.jumpCut = false; this.wallCoyote = 0;
-        this.airDashes = PHYS.airDashes;
+        this.airDashes = this.st.airDashes;
         this.setState(S.WALL_JUMP); sfx.jump();
         game.fx.sparks(this.x + (wd > 0 ? this.w : 0), this.y + this.h / 2, -wd, PAL.cyan, 5);
       }
@@ -117,19 +137,20 @@ export class Player {
     // ---------------------------------------------------------- horizontal velocity
     if (this.state === S.DASH || this.state === S.AIR_DASH) {
       this.dashT -= dt;
-      this.vx = this.dashDir * PHYS.dashSpeed;
+      this.vx = this.dashDir * PHYS.dashSpeed * this.st.dashSpeed;
       if (this.state === S.AIR_DASH) this.vy = 0;
       // afterimage trail
       this.trailT -= dt;
       if (this.trailT <= 0) { this.trailT = 0.035; game.fx.afterimage(this.pose(this.stateTime * 7 % 2 < 1 ? PAL.cyan : PAL.magenta)); }
       if (this.dashT <= 0 || (this.state === S.DASH && !this.onGround)) {
+        this.dashCd = this.st.dashCooldown;
         this.dashCarry = this.state === S.DASH && !this.onGround;   // ran off a ledge mid-dash keeps speed
         this.setState(this.onGround ? (mx ? S.RUN : S.IDLE) : S.FALL);
       }
     } else if (this.wallLock > 0) {
       // keep wall-kick velocity
     } else {
-      const top = this.dashCarry ? PHYS.dashJumpSpeed : PHYS.runSpeed;
+      const top = (this.dashCarry ? PHYS.dashJumpSpeed : PHYS.runSpeed) * this.st.runSpeed;
       const target = mx * top * (slashing && this.onGround ? 0.25 : 1);
       const acc = this.onGround ? (mx ? PHYS.accelGround : PHYS.friction) : PHYS.accelAir;
       if (this.vx < target) this.vx = Math.min(target, this.vx + acc * dt); else this.vx = Math.max(target, this.vx - acc * dt);
@@ -151,9 +172,10 @@ export class Player {
 
     // ---------------------------------------------------------- post-move: ground / wall context
     if (this.onGround) {
-      this.coyote = PHYS.coyote; this.airDashes = PHYS.airDashes;
-      if (!wasGround) { game.fx.burst(this.x + this.w / 2, this.y + this.h, PAL.chromeDark, 4, 60, 0.2, 2, 0, false); this.dashCarry = false; }
-    } else this.coyote = Math.max(0, this.coyote - dt);
+      this.coyote = PHYS.coyote; this.airDashes = this.st.airDashes;
+      if (!wasGround) { if (this.airT > 0.12) this.landT = 0.09; this.lastAirAt = -9; game.fx.burst(this.x + this.w / 2, this.y + this.h, PAL.chromeDark, 4, 60, 0.2, 2, 0, false); this.dashCarry = false; }
+      this.airT = 0;
+    } else { this.coyote = Math.max(0, this.coyote - dt); this.airT += dt; }
 
     const pushing = mx !== 0 ? Math.sign(mx) : 0;
     this.wallDir = pushing && lvl.wallContact(this, pushing) ? pushing : 0;
@@ -162,12 +184,20 @@ export class Player {
     if (this.state !== S.DASH && this.state !== S.AIR_DASH) {
       if (this.onGround) this.setState(Math.abs(this.vx) > 8 ? S.RUN : S.IDLE);
       else if (this.wallDir && this.vy > 0 && this.wallLock <= 0) {
-        if (this.state !== S.WALL_SLIDE) { this.dashCarry = false; this.airDashes = PHYS.airDashes; }
+        if (this.state !== S.WALL_SLIDE) { this.dashCarry = false; this.airDashes = this.st.airDashes; }
         this.setState(S.WALL_SLIDE); this.facing = -this.wallDir;
-        if (Math.random() < 0.4) game.fx.spawn(this.x + (this.wallDir > 0 ? this.w : 0), this.y + 4, 0, 30, 0.2, PAL.chrome, 2);
+        this.dustT -= dt;
+        if (this.dustT <= 0) {   // wall-slide dust: grit kicked up along the wall + a spark now and then
+          this.dustT = 0.03; const wx = this.x + (this.wallDir > 0 ? this.w : 0);
+          game.fx.spawn(wx, this.y + 10 + Math.random() * 14, -this.wallDir * (10 + Math.random() * 25), -20 - Math.random() * 25, 0.35, Math.random() < 0.5 ? PAL.chrome : PAL.chromeDark, 3);
+          if (Math.random() < 0.25) game.fx.spawn(wx, this.y + 14, -this.wallDir * 30, 10, 0.18, PAL.cyan, 2, 0, true);
+        }
       } else if (this.vy < 0) { if (this.state !== S.WALL_JUMP) this.setState(S.JUMP); }
       else this.setState(S.FALL);
     }
+
+    if (this.state === S.IDLE && (prevState === S.RUN || prevState === S.DASH) && this.onGround) this.runEndT = 0.2;
+    if (this.state !== S.IDLE) this.runEndT = 0;
 
     // ---------------------------------------------------------- combat layer
     if (!locked) { this._sword(dt, input, game); this._shoot(dt, input, game); }
@@ -187,36 +217,38 @@ export class Player {
     this.comboGrace = Math.max(0, this.comboGrace - dt);
     const slashing = this.action.startsWith('SLASH') || this.action === A.AIR_SLASH;
     if (slashing) {
-      this.slashT += dt;
+      this.slashT += dt * this.st.saberSpeed;      // class swing speed scales animation + hit windows together
       const def = this.action === A.AIR_SLASH ? SWORD.air : SWORD.combo[this.combo - 1];
       const [a0, a1] = def.active;
+      const dw = this.st.deflectWindow || 0;
+      if (this.slashT >= a0 - dw && this.slashT <= a1 + dw) this._deflect(game);
       if (this.slashT >= a0 && this.slashT <= a1) this._swordHits(def, game);
       if (this.action === A.SLASH_3 && this.slashT < 0.1 && this.onGround) this.vx = this.facing * def.lunge;
       // chain: a press during the last 50% of a slash queues the next hit
       const canChain = this.action !== A.AIR_SLASH && this.combo < 3 && this.slashT > def.time * 0.5;
-      if (canChain && input.buffered('sword', PHYS.swordBuffer) && this.onGround) { input.consume('sword'); this._startSlash(this.combo + 1); return; }
+      if (canChain && input.buffered('sword', PHYS.swordBuffer) && this.onGround && this.canSpend(game)) { input.consume('sword'); this._startSlash(this.combo + 1); return; }
       if (this.slashT >= def.time) {
-        if (this.action === A.AIR_SLASH && !this.onGround && input.buffered('sword', PHYS.swordBuffer)) { input.consume('sword'); this._startAir(); return; }
+        if (this.action === A.AIR_SLASH && !this.onGround && input.buffered('sword', PHYS.swordBuffer) && this.canSpend(game)) { input.consume('sword'); this._startAir(); return; }
         this.action = A.NONE; this.comboGrace = this.combo < 3 ? SWORD.comboWindow : 0;
       }
       return;
     }
-    if (input.buffered('sword', PHYS.swordBuffer)) {
+    if (input.buffered('sword', PHYS.swordBuffer) && this.canSpend(game)) {
       input.consume('sword'); this.charging = false; this.charge = 0;
       if (this.onGround) this._startSlash(this.comboGrace > 0 && this.combo < 3 ? this.combo + 1 : 1);
       else this._startAir();
     }
   }
-  _startSlash(n) { this.combo = n; this.action = A['SLASH_' + n]; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
-  _startAir() { this.combo = 0; this.action = A.AIR_SLASH; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
+  _startSlash(n) { this.spend(STAMINA.attack); this.combo = n; this.action = A['SLASH_' + n]; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
+  _startAir() { this.spend(STAMINA.attack); this.airSeg = this.animT - this.lastAirAt < 0.6 ? (this.airSeg + 1) % 3 : 0; this.lastAirAt = this.animT; this.combo = 0; this.action = A.AIR_SLASH; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
   swordBox() {
-    if (this.action === A.AIR_SLASH) { const r = SWORD.air.radius, c = center(this); return { x: c.x - r, y: c.y - r, w: r * 2, h: r * 2 }; }
-    const d = SWORD.combo[this.combo - 1]; const yc = this.y + this.h / 2;
-    return { x: this.facing > 0 ? this.x + this.w - 4 : this.x + 4 - d.reach, y: yc - d.h / 2 - 2, w: d.reach, h: d.h };
+    if (this.action === A.AIR_SLASH) { const r = SWORD.air.radius * (0.7 + 0.3 * this.st.reach), c = center(this); return { x: c.x - r, y: c.y - r, w: r * 2, h: r * 2 }; }
+    const d = SWORD.combo[this.combo - 1]; const yc = this.y + this.h / 2, reach = d.reach * this.st.reach;
+    return { x: this.facing > 0 ? this.x + this.w - 4 : this.x + 4 - reach, y: yc - d.h / 2 - 2, w: reach, h: d.h };
   }
-  _swordHits(def, game) {
-    const box = this.swordBox();
-    // deflect weak enemy projectiles
+  /** Deflect weak enemy projectiles with the (class-padded) saber box. Runs over a class-widened window. */
+  _deflect(game) {
+    const sb = this.swordBox(), pad = this.st.deflectPad || 0, box = { x: sb.x - pad, y: sb.y - pad, w: sb.w + pad * 2, h: sb.h + pad * 2 };
     for (const p of game.projectiles) {
       if (p.team !== 'enemy' || !p.weak || !p.alive || !overlap(box, p.box)) continue;
       const sp = Math.hypot(p.vx, p.vy) * 1.3;
@@ -225,13 +257,17 @@ export class Player {
       if (tgt) { dx = tgt.x - p.x; dy = tgt.y - p.y; const m = Math.hypot(dx, dy); dx /= m; dy /= m; if (Math.sign(dx) !== this.facing) { dx = this.facing; dy = -0.15; } }
       p.vx = dx * sp; p.vy = dy * sp; p.team = 'player'; p.deflected = true; p.dmg = Math.max(p.dmg, 8); p.element = EL.NEUTRAL; p.life = 1.2; p.grav = 0;
       game.fx.sparks(p.x, p.y, this.facing, PAL.ok, 8); game.fx.text(p.x, p.y - 8, 'DEFLECT', PAL.ok, 8);
-      game.fx.stop(FEEL.hitstop.deflect); sfx.clank();
+      this.blockT = 0.2; game.fx.stop(FEEL.hitstop.deflect); sfx.clank();
     }
+  }
+  _swordHits(def, game) {
+    const box = this.swordBox();
     for (const t of game.hittables()) {
       if (!t.alive || this.slashHit.has(t) || !overlap(box, t)) continue;
       this.slashHit.add(t);
       const fin = this.action === A.SLASH_3;
-      const res = t.takeHit({ dmg: def.dmg, element: EL.SLASH, dir: this.facing, source: this, isSword: true }, game);
+      const roll = this.rollDamage(def.dmg * this.st.saberDmg, game, center(t));
+      const res = t.takeHit({ dmg: roll, element: EL.SLASH, dir: this.facing, source: this, isSword: true }, game);
       if (res !== 'immune') {
         game.fx.stop(fin ? FEEL.hitstop.finisher : FEEL.hitstop.swordHit);
         game.fx.shake(fin ? FEEL.shake.finisher : FEEL.shake.swordHit);
@@ -266,7 +302,7 @@ export class Player {
     }
     if (!input.held.shoot && !input.released.shoot) { this.charging = false; this.charge = 0; if (this.action === A.CHARGING) this.action = A.NONE; }
   }
-  muzzle() { return { x: this.x + this.w / 2 + this.facing * 14, y: this.y + 13 }; }
+  muzzle() { const mz = this.cls.muzzle; return spriteReady(this.cls.sprite) ? { x: this.x + this.w / 2 + this.facing * mz.x, y: this.y + this.h - mz.y } : { x: this.x + this.w / 2 + this.facing * 14, y: this.y + 13 }; }
   aimDir() {
     // Auto-lock: bend the shot toward the locked target (within the cone), else straight ahead.
     if (this.lockTarget && this.lockTarget.alive) {
@@ -286,18 +322,20 @@ export class Player {
     const base = Math.atan2(d.y, d.x);
     for (const da of angles) {
       const a = base + da;
-      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: Math.cos(a) * BLASTER.shotSpeed * (pierce ? 1.25 : 1), vy: Math.sin(a) * BLASTER.shotSpeed, r: 3, dmg: BLASTER.dmg.small, kind: 'small', pierce, color: pierce ? PAL.chrome : PAL.cyan, life: 0.9 }));
+      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: Math.cos(a) * BLASTER.shotSpeed * (pierce ? 1.25 : 1), vy: Math.sin(a) * BLASTER.shotSpeed, r: 3, dmg: this.rollDamage(BLASTER.dmg.small * this.st.blasterDmg, game, m), kind: 'small', pierce, color: pierce ? PAL.chrome : PAL.cyan, life: 0.9 }));
     }
+    this.flashT = 0.07; this.flashMax = false;
     game.fx.spawn(m.x, m.y, 0, 0, 0.06, PAL.white, 6); sfx.shot();
   }
   _fireCharged(tier, game) {
     const m = this.muzzle(), d = this.aimDir(); this.shootPose = 0.3;
     if (tier === 1) {
-      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 400, vy: d.y * 400, r: 7, dmg: BLASTER.dmg.mid, kind: 'mid', pierce: this.upgrades.has('pierce'), life: 1.1 }));
-      sfx.mid(); game.fx.shake(0.08);
+      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 400, vy: d.y * 400, r: 7, dmg: this.rollDamage(BLASTER.dmg.mid * this.st.blasterDmg, game, m), kind: 'mid', pierce: this.upgrades.has('pierce'), life: 1.1 }));
+      this.flashT = 0.12; this.flashMax = false; sfx.mid(); game.fx.shake(0.08);
     } else {
       const oc = this.upgrades.has('overcharge');
-      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 460, vy: d.y * 460, r: oc ? 14 : 11, dmg: Math.round(BLASTER.dmg.max * (oc ? 1.5 : 1)), kind: 'max', pierce: true, isBeam: true, life: 1.3 }));
+      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 460, vy: d.y * 460, r: oc ? 14 : 11, dmg: this.rollDamage(BLASTER.dmg.max * (oc ? 1.5 : 1) * this.st.blasterDmg, game, m), kind: 'max', pierce: true, isBeam: true, life: 1.3 }));
+      this.heavyT = 0.3; this.flashT = 0.16; this.flashMax = true;
       sfx.beam(); game.fx.shake(FEEL.shake.beamFire); this.vx -= this.facing * 60;
       game.fx.burst(m.x, m.y, PAL.magenta, 10, 120, 0.25, 3);
     }
@@ -314,11 +352,51 @@ export class Player {
     }
   }
 
+  // ---------------------------------------------------------- stamina + luck helpers
+  canSpend(game) {
+    if (this.stamina > 0 && !this.exhausted) return true;
+    if (this.noStamT <= 0) { this.noStamT = 0.6; game.fx.text(this.x + this.w / 2, this.y - 10, 'NO STAMINA', PAL.danger, 8); }
+    return false;
+  }
+  spend(cost) {
+    this.stamina = Math.max(0, this.stamina - cost * this.st.staminaCost); this.staminaDelay = STAMINA.regenDelay;
+    if (this.stamina <= 0) this.exhausted = true;
+  }
+  /** LUCK: roll a crit on outgoing damage. Returns the final (integer) damage. */
+  rollDamage(base, game, at) {
+    let d = Math.max(1, Math.round(base));
+    if (Math.random() < this.luck * LUCK.critChance) {
+      d = Math.max(2, Math.round(base * (LUCK.critBase + this.luck * LUCK.critPerPoint)));
+      game.fx.text(at.x, at.y - 14, 'CRIT!', PAL.volt, 9); game.fx.burst(at.x, at.y, PAL.volt, 6, 120, 0.3, 2);
+    }
+    return d;
+  }
+
   // ---------------------------------------------------------- damage
   hurt(dmg, dir, game) {
     if (this.iframes > 0 || this.state === S.DEAD || game.inputLocked) return;
-    this.hp -= dmg; this.iframes = PLAYER.iframes; this.hurtT = PLAYER.hurtTime;
-    this.vx = dir * PLAYER.knockX; this.vy = -PLAYER.knockY * 0.6; this.action = A.NONE; this.charging = false; this.charge = 0;
+    const c = center(this);
+    // PERFECT DODGE: a dash started just before the hit lands negates it (chance scales with luck)
+    const dashing = this.state === S.DASH || this.state === S.AIR_DASH;
+    if (dashing && this.stateTime <= DODGE.window + (this.touch ? DODGE.touchBonus : 0)
+        && Math.random() < Math.min(0.95, DODGE.baseChance + this.luck * DODGE.luckChance)) {
+      this.iframes = Math.max(this.iframes, DODGE.iframes); this.stamina = Math.min(this.st.stamina, this.stamina + DODGE.staminaRefund);
+      game.fx.slow(DODGE.slowMo, DODGE.slowTime); game.fx.screenFlash(PAL.cyan, 0.35); game.fx.ring(c.x, c.y, PAL.cyan, 34); game.fx.ring(c.x, c.y, PAL.white, 22);
+      game.fx.text(c.x, this.y - 14, 'PERFECT!', PAL.cyan, 12, 1.1); sfx.charge(); game.fx.haptic(15);
+      return;
+    }
+    // LUCKY DODGE: any hit has a small luck-scaled chance to just miss
+    if (Math.random() < this.luck * LUCK.dodgeChance) {
+      this.iframes = Math.max(this.iframes, 0.4); game.fx.text(c.x, this.y - 14, 'LUCKY DODGE', PAL.volt, 9, 1); game.fx.ring(c.x, c.y, PAL.volt, 26); sfx.pickup(); return;
+    }
+    dmg = Math.max(1, Math.round(dmg * this.st.dmgTaken));
+    // LAST STAND: luck-scaled chance to survive a killing blow at 1 HP (once per life)
+    if (this.hp - dmg <= 0 && this.hp > 1 && !this.lastStandUsed && Math.random() < this.luck * LUCK.lastStand) {
+      this.lastStandUsed = true; dmg = this.hp - 1; game.fx.text(c.x, this.y - 22, 'LAST STAND!', PAL.fire, 10, 1.4); game.fx.screenFlash(PAL.fire, 0.4);
+    }
+    this.hp -= dmg; this.iframes = PLAYER.iframes * this.st.iframes; this.hurtT = PLAYER.hurtTime; this.trailDelay = 0.7;
+    const kb = Math.max(0.2, 1 - this.st.knockResist);
+    this.vx = dir * PLAYER.knockX * kb; this.vy = -PLAYER.knockY * 0.6 * (0.5 + 0.5 * kb); this.action = A.NONE; this.charging = false; this.charge = 0;
     this.setState(S.HURT); this.dashCarry = false;
     game.fx.stop(FEEL.hitstop.playerHurt); game.fx.shake(FEEL.shake.playerHurt); game.fx.haptic(25); sfx.hurt();
     game.fx.burst(this.x + this.w / 2, this.y + this.h / 2, PAL.white, 8, 120, 0.3, 2);
@@ -335,10 +413,21 @@ export class Player {
 
   // ---------------------------------------------------------- render
   pose(tint = null) {
-    return { x: this.x + this.w / 2, y: this.y + this.h, facing: this.facing, state: this.state, t: this.animT, shoot: this.shootPose > 0, action: this.action, slashT: this.slashT, combo: this.combo, tint };
+    const air = this.action === A.AIR_SLASH, def = air ? SWORD.air : (this.combo ? SWORD.combo[this.combo - 1] : null);
+    return {
+      x: this.x + this.w / 2, y: this.y + this.h, facing: this.facing, state: this.state, t: this.animT, shoot: this.shootPose > 0, action: this.action, slashT: this.slashT, combo: this.combo, tint,
+      // sprite-selection extras (ignored by the procedural fallback)
+      stateT: this.stateTime, vy: this.vy, flip: this.dashCarry, chargeTier: this.charging ? this.chargeTier() : 0, slashDur: def ? def.time : 0.22, airSeg: this.airSeg,
+      sprite: this.cls.sprite, landT: this.landT, runEndT: this.runEndT, blockT: this.blockT, heavyT: this.heavyT, deadT: this.deadT, shootMax: false,
+    };
   }
   draw(ctx, time) {
-    if (this.state === S.DEAD) return;
+    if (this.state === S.DEAD) {
+      if (spriteReady(this.cls.sprite) && this.deadT < 1.1) {   // death anim: 7 frames, hold the last, fade out
+        ctx.save(); ctx.globalAlpha = Math.min(1, (1.1 - this.deadT) / 0.3); drawPlayerPose(ctx, this.pose(), time); ctx.restore();
+      }
+      return;
+    }
     if (this.iframes > 0 && this.state !== S.HURT && Math.floor(time * 30) % 2 === 0) return;
     // charge aura
     if (this.action === A.CHARGING) {
@@ -346,12 +435,30 @@ export class Player {
       drawGlow(ctx, this.x + this.w / 2, this.y + this.h / 2, 24 + tier * 8 + Math.sin(time * 40) * 3, col, 0.55);
     }
     drawPlayerPose(ctx, this.pose(this.state === S.HURT ? PAL.white : null), time);
-    if (this.action.startsWith('SLASH') || this.action === A.AIR_SLASH) drawSaber(ctx, this);
+    const spr = spriteReady(this.cls.sprite);
+    if (!spr && (this.action.startsWith('SLASH') || this.action === A.AIR_SLASH)) drawSaber(ctx, this);
+    else if (spr && this.cls.fists && (this.action.startsWith('SLASH') || this.action === A.AIR_SLASH)) drawFist(ctx, this);   // sprites carry their own slash VFX
+    // neon muzzle flash at the forward hand (blaster has no gun in the sprite pack)
+    if (this.flashT > 0 && spr) {
+      const m = this.muzzle(), k = this.flashT / (this.flashMax ? 0.16 : 0.1), col = this.flashMax ? PAL.magenta : PAL.cyan;
+      drawGlow(ctx, m.x, m.y, 10 + 14 * k * (this.flashMax ? 1.6 : 1), col, 0.9);
+      drawGlow(ctx, m.x, m.y, 5 + 5 * k, PAL.white, 0.95);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k + 0.2); ctx.fillStyle = col;
+      const L = (this.flashMax ? 16 : 9) * (0.5 + k); ctx.fillRect(m.x, m.y - 1, this.facing * L, 2); ctx.fillRect(m.x - 1, m.y - L / 3, 2, L * 2 / 3); ctx.restore();
+    }
   }
 }
 
-/** Procedural chrome/neon hero. `tint` draws a flat silhouette (afterimages, hurt flash). */
+/** Vagabond sprite hero (falls back to the procedural chrome/neon hero below if the atlas didn't load). `tint` draws a flat silhouette (afterimages, hurt flash). */
 export function drawPlayerPose(ctx, p, time, alpha = 1) {
+  const sid = p.sprite || sel.id;
+  if (spriteReady(sid)) {
+    const { anim, f } = pickFrame(p);
+    ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.scale(p.facing, 1); ctx.globalAlpha = alpha;
+    drawFrame(ctx, sid, anim, f, p.state === 'HURT' ? null : p.tint);   // knockback anim already has its own white flash frame
+    ctx.restore();
+    return;
+  }
   ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.scale(p.facing, 1); ctx.globalAlpha = alpha;
   const T = p.tint;
   const col = (c) => T || c;
@@ -410,5 +517,16 @@ function drawSaber(ctx, pl) {
     ctx.globalAlpha = 0.95; ctx.strokeStyle = PAL.white; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(4 + Math.cos(a) * R, Math.sin(a) * R); ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** NAKED class: the sprite has no weapon, so punches get a small additive impact smear at the fist. */
+function drawFist(ctx, pl) {
+  const c = center(pl), air = pl.action === 'AIR_SLASH', def = air ? SWORD.air : SWORD.combo[pl.combo - 1];
+  const k = Math.min(1, pl.slashT / def.active[1]), reach = (air ? 20 : def.reach * pl.st.reach * 0.8);
+  const x = c.x + pl.facing * (10 + reach * k), y = c.y + (air ? 0 : (pl.combo === 2 ? 2 : -3));
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, x, y, 9 + (pl.combo === 3 ? 6 : 0), PAL.white, 0.8 * (1 - Math.max(0, k - 0.6)));
+  ctx.globalAlpha = 0.8; ctx.fillStyle = PAL.magenta; ctx.fillRect(Math.min(c.x + pl.facing * 8, x), y - 1, Math.abs(x - (c.x + pl.facing * 8)), 3);
   ctx.restore();
 }

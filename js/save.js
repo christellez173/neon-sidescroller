@@ -1,6 +1,6 @@
 /** save.js — tiny localStorage persistence (survives Capacitor WebView restarts). */
 const KEY = 'neonOverdriveX.save.v1';
-const DEFAULT = { unlocked: ['blaster'], cleared: {}, bestTime: {} };
+const DEFAULT = { unlocked: ['blaster'], cleared: {}, bestTime: {}, classId: null };   // classId null => show CLASS SELECT on first launch
 
 export function loadSave() {
   try {

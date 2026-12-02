@@ -202,3 +202,32 @@ Weapon: **Cryo-Singularity Cannon**. Slow orb that freezes enemies mid-air into 
 * **New boss:** copy the `IgnisVulture` FSM skeleton. The game needs only `alive`, `hp`, `maxHp`, `name`, `title`, `begin()`, `takeHit()`, `update()`, `draw()`, and a call to `game.onBossDefeated()`.
 * **New special weapon:** add to `WEAPONS` and implement its case in `Player._fireSpecial()`.
 * **New stage:** add an entry to `STAGES` with `playable: true` and a `buildX()` in `stages.js`. Pick a builder by ID in `GameScene` (currently only Foundry).
+
+## 8. Classes, stamina, luck and perfect dodge (v0.2.0)
+
+### 8.1 Class roster (`js/classes.js`)
+The player picks a **class** on the CLASS SELECT screen (`js/classselect.js`; shown on first launch and from the CLASS button on stage select). The choice is saved to `save.classId` (localStorage). `Player` reads everything class-specific from `this.cls` / `this.st` (the class's `stats`), so gameplay changes per class with no per-class code.
+
+| Class | Sprite | Identity | Key stats |
+|---|---|---|---|
+| VAGABOND | pixramen "Vagabond" | agile duelist | fast saber, 2 air-dashes, wide parry window, weak blaster, HP 28 |
+| STRIKER | OcO "Striker" | gunslinger bruiser | strong blaster, fast charge, HP 40, poise, short slow dash |
+| NAKED | recoloured Vagabond frames, weapons stripped | the Deprived | fists only (x0.45 dmg, short reach), HP 18, x1.4 damage taken, **LUCK 10** |
+| ??? x3 | - | locked teaser slots (`LOCKED_SLOTS`) | - |
+
+**Stat fields** (multipliers on config.js base values unless noted): `maxHp` (absolute), `dmgTaken`, `knockResist` (0..1 poise, negative = more knockback), `iframes` (post-hit invulnerability), `saberDmg`, `saberSpeed` (scales swing animation + hit windows together), `reach`, `deflectPad` (px) and `deflectWindow` (s) for the parry, `blasterDmg`, `chargeTime` (lower = faster), `runSpeed`, `jumpVel`, `dashSpeed`, `dashTime` (distance = speed x time), `dashCooldown` (s), `airDashes`, `stamina`, `staminaRegen`, `staminaCost`, `luck` (0-10).
+Cosmetic fields: `color`, `title`, `lore`, `perks[]`, `heroPx` (raw sprite height for the preview), `blasterName`, `muzzle {x, y}` (px forward of centre / px above feet where shots spawn), `fists` (draw punch smears instead of a blade), `sprite` (atlas id).
+
+### 8.2 Adding a class
+1. **Art:** pack frames into `assets/sprites/<id>/<id>.png` + `<id>.json` (see `tools/pack-*.py`). The atlas must define the abstract animation set that `sprites.js pickFrame()` uses: `idle run runend jump(3 frames: rise/apex/fall) jumpflip land dash(4) airdash(4) slash1 slash2 slash3 air1 air2 air3 charge(8) heavy(5) block hurt death wall shoot shootmax`. Each anim has `fps`, `loop`, anchor `ax, ay` (the feet-centre in source pixels) and trimmed frames `{x,y,w,h,ox,oy}`; the file's `scale` sets the on-screen size (1.5-2 tiles tall). Reusing frames across animations is fine.
+2. **Data:** append an object to `CLASSES` in `js/classes.js` (copy an existing one). Nothing else needs to change: the class-select list, stat bars (`statBars()` derives them from the real stats), HUD name, atlas loading (`main.js` loads every `sprite` id) and gameplay all read the roster.
+3. **Unlock slots:** lower `LOCKED_SLOTS` or leave it - locked rows render as `??? LOCKED`.
+
+### 8.3 Stamina (Dark Souls style)
+Dashes/air-dashes (`STAMINA.dash`) and melee swings (`STAMINA.attack`, saber or fists) spend stamina, scaled by the class `staminaCost`. **Shooting - rapid or charged - never spends stamina.** Regen starts `regenDelay` after the last spend; hitting zero sets *exhausted* (no dash/swing until `exhaustedUntil` of the bar is refilled). HUD: long red HP bar (length grows with max HP) with a pale trail that drains after hits, green stamina bar below; boss bar is a wide bar at the bottom with the boss's name.
+
+### 8.4 Perfect dodge
+If a hit lands within `DODGE.window` (+`touchBonus` on touch) of a dash start, it is negated with probability `baseChance + luck x luckChance` (cap 95%): "PERFECT!" pop-up, ring flash, a short slow-motion beat (`fx.slow`) and a stamina refund. Failed rolls take normal damage.
+
+### 8.5 Luck (`LUCK` in config.js; per class 0-10)
+Crit chance `luck x 2%` (damage x(1.5 + 0.05 x luck)); `luck x 1.2%` chance to negate any hit ("LUCKY DODGE"); `luck x 3%` chance a killing blow leaves 1 HP ("LAST STAND", once per life); enemy drops scale with luck (health pellet `30% + 2.5% x luck`, rare big capsule `0.6% x luck`, very rare blaster module `0.4% x luck`).

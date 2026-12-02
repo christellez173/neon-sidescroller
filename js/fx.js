@@ -23,11 +23,13 @@ export class FX {
   constructor() {
     this.hitstop = 0; this.trauma = 0; this.shakeX = 0; this.shakeY = 0;
     this.particles = []; this.texts = []; this.afterimages = []; this.flash = 0; this.flashColor = '#fff';
-    this.pool = [];
+    this.pool = []; this.slowK = 1; this.slowT = 0;
   }
   /** Freeze simulation for `t` seconds (keeps the max, never stacks). */
   stop(t) { this.hitstop = Math.max(this.hitstop, t); }
   shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
+  /** Real-time slow-motion beat (perfect dodge). GameScene scales its dt by slowK while slowT > 0. */
+  slow(k, t) { this.slowK = k; this.slowT = Math.max(this.slowT, t); }
   screenFlash(color = '#fff', a = 0.6) { this.flash = a; this.flashColor = color; }
   haptic(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 

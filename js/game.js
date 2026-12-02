@@ -47,6 +47,7 @@ export class GameScene {
 
   // ================================================================ update
   update(dt) {
+    if (this.fx.slowT > 0) { this.fx.slowT -= dt; dt *= this.fx.slowK; }   // perfect-dodge slow-mo beat (real-time duration)
     this.time += dt;
     const frozen = this.fx.hitstop > 0;
     this.fx.update(dt, frozen || this.wheelOpen || this.sub === 'paused');
@@ -77,6 +78,7 @@ export class GameScene {
     p.lockTarget = findLockTarget(p, this.hittables());
     for (const e of this.enemies) if (e.alive) e.update(dt, this);
     if (this.boss) { if (this.boss.alive) this.boss.update(dt, this); if (this.boss.alive) this.bossBarFill = this.sub === 'bossIntro' ? this.bossBarFill : this.boss.hp / this.boss.maxHp; }
+    this.bossTrail = this.bossTrail === undefined || this.bossBarFill >= this.bossTrail ? this.bossBarFill : Math.max(this.bossBarFill, this.bossTrail - 0.22 * dt);   // pale trail behind the boss bar
     this._updateProjectiles(dt);
     for (const k of this.pickups) if (k.alive) k.update(dt, this);
     this.pickups = this.pickups.filter((k) => k.alive);

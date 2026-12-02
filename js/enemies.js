@@ -6,8 +6,8 @@
  *                        sniper bolt that is a *weak* projectile (sword can deflect it back).
  * (Cyber-Spider and Heavy Mech are specced in ARCHITECTURE.md; the Enemy base makes them drop-in.)
  */
-import { PAL, TILE } from './config.js';
-import { EL } from './elements.js';
+import { PAL, TILE, LUCK } from './config.js';
+import { EL, UPGRADES } from './elements.js';
 import { Projectile, center, overlap, resolveDamage } from './combat.js';
 import { drawGlow } from './fx.js';
 import { sfx } from './audio.js';
@@ -31,7 +31,14 @@ export class Enemy {
   die(game) {
     this.alive = false; const c = center(this);
     game.fx.explosion(c.x, c.y, 1); game.fx.shake(0.25); sfx.boom();
-    if (Math.random() < 0.4) game.pickups.push(new Pickup('pellet', c.x, c.y - 6));
+    // drops scale with the player's LUCK (config.js LUCK): health pellet, rare big capsule, very rare blaster module
+    const L = game.player.luck, pl = game.player;
+    if (Math.random() < LUCK.pelletBase + L * LUCK.pelletPerPoint) game.pickups.push(new Pickup('pellet', c.x, c.y - 6));
+    if (Math.random() < L * LUCK.capsulePerPoint) { game.pickups.push(new Pickup('capsule', c.x + 8, c.y - 6)); game.fx.text(c.x, c.y - 18, 'LUCKY DROP', PAL.volt, 8); }
+    const left = Object.keys(UPGRADES).filter((id) => !pl.upgrades.has(id));
+    if (left.length && Math.random() < L * LUCK.upgradePerPoint) {
+      const id = left[Math.floor(Math.random() * left.length)], k = new Pickup('upgrade', c.x, c.y - 10, { id }); k.key = 'drop-' + id; game.pickups.push(k); game.fx.text(c.x, c.y - 18, 'RARE DROP!', PAL.magenta, 9);
+    }
   }
   commonUpdate(dt, game) {
     this.t += dt; this.flash = Math.max(0, this.flash - dt);
