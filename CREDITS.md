@@ -21,5 +21,16 @@ The raw packs are **not** redistributed in this repository; `tools/pack-vagabond
   https://mrgoldvn.itch.io/pixel-beam-vfx-pack
   License (LICENSE.txt in the pack, also stated on the itch.io page): free ($0); use and modify in personal and commercial projects, royalty-free; credit appreciated (not required) as "VFX by mrgolddevk4"; do not resell or redistribute the assets as an asset pack. Only the Energy Cannon frames the game uses are included (`assets/sprites/chargeblast/`), re-packed into a trimmed atlas. Procedural glow, trails, sparks and the Naked "flick" crescent are derived from those frames. The raw pack is **not** redistributed; `tools/pack-chargeblast.py` rebuilds the atlas from a locally downloaded copy.
 
+## Enemies & city (v0.3.0)
+
+* **Warped City** by **ansimuz** (Luis Zuno). https://ansimuz.itch.io/warped-city
+  License: **CC0 / public domain** (per the itch.io page and the pack's notes). Used: the skyline, far and near buildings, flying vehicles (police, red, truck, yellow), neon signs/monitors/antenna props, drone, turret, explosion and shot sprites. The **Riot Shield Enforcer** sprite is a recolour of the pack's hero (steel-blue jacket and hair; the shield and visor are procedural).
+* **Spider Drone** by **Vivicat**. https://vivicat.itch.io/spider-drone
+  License (per the itch.io page): free; use and modify in commercial and non-commercial projects; do not redistribute or resell the raw asset. Used for the **Cyber-Spider** (idle/walk/attack/hurt/death).
+* **Mecha Sci-fi Robotic Pixel Art (Mech4)** by **Aralepixel**. https://aralepixel.itch.io/mecha-sci-fi-robotic-pixel-art-cluster-object
+  Free ($0) download; the itch.io page permits use in games (credit given here); do not resell the raw assets. Used for the **Heavy Mech** (red) and **JUGGERNAUT MK-II** (green variant).
+
+Only the frames used are included, re-packed into `assets/sprites/enemies/enemies.*` and `assets/bg/city/city.*`. The raw packs are **not** redistributed; `tools/pack-city.py` rebuilds both atlases from local copies.
+
 ## Tools
 Capacitor (Android wrapper), Pillow (atlas packing), Playwright (headless tests).

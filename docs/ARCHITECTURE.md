@@ -1,6 +1,6 @@
 # NEON OVERDRIVE X — System Architecture
 
-Mega Man X7-inspired cyberpunk action-platformer for Android. This doc covers the runtime architecture, the player state machines, weapon switching, the elemental damage matrix, and the design of all 4 enemy archetypes, 3 stages and 3 bosses. The vertical slice in this repo implements Stage 1 (Neon Foundry / Ignis Vulture); everything else here is specced so it plugs into the same systems.
+Mega Man X7-inspired cyberpunk action-platformer for Android. This doc covers the runtime architecture, the player state machines, weapon switching, the elemental damage matrix, and the design of the enemy archetypes, 3 stages and 3 bosses. The vertical slice in this repo implements Stage 1 (Neon Foundry / Ignis Vulture); everything else here is specced so it plugs into the same systems.
 
 ## 1. Runtime overview
 
@@ -234,3 +234,36 @@ Crit chance `luck x 2%` (damage x(1.5 + 0.05 x luck)); `luck x 1.2%` chance to n
 
 ### 8.6 Charged-blast VFX (v0.2.1)
 The mid and max blaster shots (and Naked's flick) use a trimmed atlas at `assets/sprites/chargeblast/` packed from Mr.GoldVN's free Energy Cannon sheets (`tools/pack-chargeblast.py`). `js/beamvfx.js` draws the charge orb, muzzle burst, traveling beam/comet/flick and impact one-shots; `fx.js` adds camera kick and sprite anims. **Do not change `BLASTER` damage, speed, radius, pierce or charge times when editing this** — VFX only. Add frames by extending the packer and the `anims` names `charge orb muzzle beam mid end impact flick flickimpact`.
+
+## 9. v0.3.0 additions
+
+### 9.1 Stage 1 structure (`js/stages.js`, 458x23 tiles)
+Mega Man X opening-highway pacing: teach movement first, then add one enemy type at a time, weakest first, then mixes, then a mini-boss and the boss.
+
+| Section | Tiles | Teaches / contains |
+|---|---|---|
+| A | 0-100 | Elevated highway, **no enemies**: car wrecks (hop), gap (jump), crumble road (keep moving), dash-jump gap (Rapid), overpass pillar + chimney (wall-kick), cache |
+| B | 100-150 | Hover drones only |
+| C | 150-205 | Shield enforcers, then enforcer pair + drone (Wide Spread) |
+| D | 205-275 | Tower: turrets, then floor spider, then walkway drones, then wall spider; high cache; Piercing over the wall-kick pit |
+| E | 275-356 | Heavy mech, then mixed squads; optional hard branch (hanging wall, then spike catwalk: Overcharge, capsule, cache) |
+| F | 357-400 | Lock-wall combat zone: 3 waves, ending with the JUGGERNAUT MK-II mini-boss |
+| G/H | 400-457 | Capsule, boss gate, Ignis Vulture arena |
+
+Checkpoints sit at tiles 13, 104, 262, 354 and 417 (`boss:true`). New tiles: `TILE_LOCK` (solid while a zone is active) and `TILE_CRUMBLE` (0.45 s fuse after being stood on; spreads to neighbours; resets on retry). LOCK/GATE count as solid above the map top, and there is a sky ceiling, so walls can't be overflown. The camera follows vertically (`_camTargetY`). Tile art is pre-rendered in 1024 px chunks; highway road/rail art is painted on the ground row inside `L.highway`.
+
+### 9.2 Enemies (`js/enemies.js`)
+`makeEnemy(spec)` factory. The sprite atlas is `assets/sprites/enemies/enemies.{png,json}`, drawn via `js/esprites.js` (`drawSprite`, cached tint silhouettes), built by `tools/pack-city.py`. Each enemy keeps a procedural fallback.
+* **SentryTurret** `{ceil, range}`: 0.5 s telegraph, then 3-round `tshot` burst.
+* **CyberSpider** `{surface: floor|wall|ceil}`: clings, drops onto the player when below, then lunges on the floor. THERMAL burns it off the surface.
+* **HeavyMech** `{boss, green}`: walks and fires aimed `shell` shots (non-deflectable), with a stomp telegraph that sends `shock` ground waves both ways. Boss variant JUGGERNAUT MK-II: 150 HP, x1.35 scale, 2-3-way spread, enrages under 50 %.
+* XP per kill: enforcer 12, drone 6, turret 6, spider 8, mech 25, juggernaut 70.
+
+### 9.3 Combat zones (`game._updateZones`)
+`L.zones` hold the bounds, waves and a `miniBoss` flag. Entering one raises the LOCK tiles and shows a banner. Waves spawn when the previous wave dies (`zoneEnemies`), and the HUD shows a mini-boss bar. The final wave clears the zone (ZONE CLEAR) and the locks drop.
+
+### 9.4 Leveling (`js/leveling.js`)
+`LEVEL.max=10`, `need(lv)=40+25*(lv-1)`. `leveledStats(cls,lv)` applies per-class `growth` (`classes.js`): hp, dmg multiplier, stamina, stamina regen +2/lv, luck (cap 15). Progress lives in `save.levels[classId] = {lv, xp}`, independent per class and kept on death. A level-up heals by the HP gained + 25 %, refills stamina, saves, and shows a HUD card. Shards (`pickups.js` `shard`) burst out, then home in after 0.35 s; `cache` pickups give +30.
+
+### 9.5 Backdrop (`level.js` `Backdrop`)
+Cached strips from the Warped City atlas `assets/bg/city/city.{png,json}`: skyline (x1.5), far (x1.6 with haze), near (x1.15), at increasing parallax. Animated neon billboards/monitors flicker. 12 flying vehicles in 3 depth lanes (size/speed/alpha by depth), with headlight and engine glows and a police light bar. Fog band and rain on top. `draw(ctx, cam, time, viewW, camYMax)` keeps the parallax stable under vertical camera movement.

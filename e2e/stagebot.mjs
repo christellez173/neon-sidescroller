@@ -51,7 +51,7 @@ while (Date.now() - t0 < LIMIT) {
     await key('ArrowRight', false); await key('ArrowLeft', true); await page.waitForTimeout(250); await key('ArrowLeft', false);
     await key('ArrowRight', true); await page.keyboard.down('KeyC'); await page.keyboard.down('KeyZ'); await page.waitForTimeout(300); await page.keyboard.up('KeyZ'); await page.keyboard.up('KeyC');
     stuckT = Date.now();
-    if (log.filter((l) => l.startsWith('stuck')).length > 25) break;
+    if (log.filter((l) => l.startsWith('stuck')).length > 80) break;
   }
   await page.waitForTimeout(30);
 }

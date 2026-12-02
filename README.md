@@ -21,6 +21,19 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Stamina** for dashes and melee only (shooting is free), **perfect dodge** (dash just before a hit, luck-boosted negate + slow-mo), **luck** (crits, drops, lucky dodge, last stand), **Souls-style HUD** (HP bar with draining trail, stamina bar, wide boss bar).
 * **Charged blast VFX** (v0.2.1): Energy Cannon sprites from Mr.GoldVN's Pixel Beam VFX Pack, with a growing charge orb, spiral motes, muzzle burst, mid-tier comet, max beam (Naked gets a fist-energy flick wave), impact rings, a rising charge hum, and a short camera kick / hit-stop on the max shot. Shooting still costs no stamina; damage and charge times are unchanged.
 
+## v0.3.0: Mega Man X-style highway stage, new enemies, living city, leveling
+* **Stage 1 rebuilt (458 tiles, about 4x longer, 23 rows tall with a vertical camera)**, laid out like MMX's opening highway:
+  * **A, tiles 0-100, tutorial highway, no enemies:** wrecked cars to hop, a gap, a collapsing road section (crumble tiles), a dash-jump gap with the Rapid Capacitor above it, an overpass pillar + chimney for wall-kicks, and a hidden XP cache on the pillar top.
+  * **B, drones only.** **C, Riot Shield Enforcers**, then an enforcer pair with a drone (Wide Spread on a ledge).
+  * **D, tower:** sentry turrets, then a floor spider, then drones on a walkway, then a wall-clinging spider. Upper-route XP cache; Piercing Rail-Shot sits over a wall-kick pit.
+  * **E, first Heavy Mech**, then mixed squads. Optional **hard branch** up a hanging wall to a spike-gap catwalk (Overcharge Core, capsule, cache).
+  * **F, locked combat arena** (mini-boss): spiders + drone, then enforcers + turrets, then **JUGGERNAUT MK-II** (heavy mech, 3-way shells, stomp shockwaves, enrages under 50%). Doors lock until it falls.
+  * **G/H:** capsule, boss gate, **Ignis Vulture**.
+  * **5 checkpoints** (ring + save; only trigger when grounded).
+* **New sprite enemies:** Sentry Turret (floor/ceiling, telegraphed 3-round bursts), Cyber-Spider (drops from walls/ceilings, lunges; THERMAL burns its grip), Heavy Mech (aimed shells + stomp shockwave). Enforcers and drones now use sprites from Warped City, with a procedural shield/visor; explosions are sprite-animated.
+* **Living city backdrop:** Warped City parallax skyline (3 layers), flickering neon billboards/monitors, **3 lanes of flying traffic** (police cruisers with light bars, cars, trucks, with headlight and engine glows), fog band and rain.
+* **Leveling:** enemies drop XP shards that home to you; XP caches give +30. Each class levels to **LV 10** independently (`need = 40 + 25*(lv-1)`), gaining HP, damage, stamina, stamina regen and luck per class growth. Progress persists across deaths and runs. A LEVEL UP card shows the gains; the HUD shows LV + XP bar.
+
 ## Run it
 Any static file server works. ES modules need http://, not file://.
 
