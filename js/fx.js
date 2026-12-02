@@ -23,11 +23,12 @@ export class FX {
   constructor() {
     this.hitstop = 0; this.trauma = 0; this.shakeX = 0; this.shakeY = 0;
     this.particles = []; this.texts = []; this.afterimages = []; this.flash = 0; this.flashColor = '#fff';
-    this.pool = []; this.slowK = 1; this.slowT = 0;
+    this.pool = []; this.slowK = 1; this.slowT = 0; this.kickX = 0; this.kickY = 0; this.anims = [];
   }
   /** Freeze simulation for `t` seconds (keeps the max, never stacks). */
   stop(t) { this.hitstop = Math.max(this.hitstop, t); }
   shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
+  kick(dx, dy) { this.kickX += dx; this.kickY += dy; }
   /** Real-time slow-motion beat (perfect dodge). GameScene scales its dt by slowK while slowT > 0. */
   slow(k, t) { this.slowK = k; this.slowT = Math.max(this.slowT, t); }
   screenFlash(color = '#fff', a = 0.6) { this.flash = a; this.flashColor = color; }
@@ -59,6 +60,14 @@ export class FX {
     const s = FEEL.shakeMaxPx * this.trauma * this.trauma;
     this.shakeX = (Math.random() * 2 - 1) * s; this.shakeY = (Math.random() * 2 - 1) * s;
     this.flash = Math.max(0, this.flash - dt * 2.5);
+    const kd = Math.min(1, (FEEL.kick ? FEEL.kick.decay : 16) * dt);
+    this.kickX += (0 - this.kickX) * kd; this.kickY += (0 - this.kickY) * kd;
+    if (!frozen) {
+      for (let i = this.anims.length - 1; i >= 0; i--) {
+        const a = this.anims[i]; a.t += dt; a.life -= dt;
+        if (a.life <= 0) this.anims.splice(i, 1);
+      }
+    }
     if (frozen) return;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]; p.life -= dt;

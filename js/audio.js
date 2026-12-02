@@ -22,10 +22,37 @@ function noise(dur, vol = 1) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol;
   s.buffer = buf; s.connect(g); g.connect(master); s.start();
 }
+let humOsc = null, humGain = null;
+function chargeHumStart() {
+  if (!ctx || muted || humOsc) return;
+  try {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = 140;
+    f.type = 'lowpass'; f.frequency.value = 1400;
+    g.gain.value = 0.0001;
+    o.connect(f); f.connect(g); g.connect(master); o.start();
+    humOsc = o; humGain = g;
+  } catch (e) { humOsc = null; }
+}
 export const sfx = {
   shot: () => tone('square', 880, 440, 0.07, 0.5),
   mid: () => tone('sawtooth', 600, 200, 0.18, 0.7),
   beam: () => { tone('sawtooth', 300, 60, 0.4, 0.9); noise(0.25, 0.4); },
+  /** Rising charge hum (pitch 0..1). No-ops until audio is unlocked. */
+  chargeHum(k) {
+    if (!humOsc) chargeHumStart();
+    if (!humOsc || !ctx) return;
+    const t = ctx.currentTime;
+    humOsc.frequency.setTargetAtTime(140 + k * 780, t, 0.06);
+    humGain.gain.setTargetAtTime(muted ? 0.0001 : 0.07 + k * 0.11, t, 0.06);
+  },
+  chargeHumStop() {
+    if (!humGain || !ctx) { humOsc = null; humGain = null; return; }
+    const t = ctx.currentTime, o = humOsc, g = humGain;
+    try { g.gain.setTargetAtTime(0.0001, t, 0.05); } catch (e) {}
+    humOsc = null; humGain = null;
+    setTimeout(() => { try { o && o.stop(); o && o.disconnect(); } catch (e) {} }, 140);
+  },
   slash: () => { tone('triangle', 1400, 300, 0.1, 0.6); noise(0.06, 0.3); },
   hit: () => tone('square', 220, 90, 0.08, 0.6),
   clank: () => tone('square', 1800, 1200, 0.06, 0.4),

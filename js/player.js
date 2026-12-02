@@ -12,6 +12,7 @@ import { classById } from './classes.js';
 import { EL, WEAPONS } from './elements.js';
 import { Projectile, center, overlap } from './combat.js';
 import { drawGlow } from './fx.js';
+import { drawCharge, drawMuzzle } from './beamvfx.js';
 import { sfx } from './audio.js';
 import { spriteReady, pickFrame, drawFrame, sel } from './sprites.js';
 
@@ -52,8 +53,8 @@ export class Player {
   }
   get weapon() { return WEAPONS.find((w) => w.id === this.unlocked[this.weaponIdx % this.unlocked.length]) || WEAPONS[0]; }
   setState(s) { if (this.state !== s) { this.state = s; this.stateTime = 0; } }
-  cycleWeapon(d = 1) { this.weaponIdx = (this.weaponIdx + d + this.unlocked.length) % this.unlocked.length; this.charge = 0; this.charging = false; }
-  selectWeapon(id) { const i = this.unlocked.indexOf(id); if (i >= 0) { this.weaponIdx = i; this.charge = 0; this.charging = false; } }
+  cycleWeapon(d = 1) { this.weaponIdx = (this.weaponIdx + d + this.unlocked.length) % this.unlocked.length; this.charge = 0; this.charging = false; sfx.chargeHumStop(); }
+  selectWeapon(id) { const i = this.unlocked.indexOf(id); if (i >= 0) { this.weaponIdx = i; this.charge = 0; this.charging = false; sfx.chargeHumStop(); } }
   chargeTimes() {
     const k = (this.upgrades.has('overcharge') ? 0.65 : 1) * this.st.chargeTime;
     return { start: BLASTER.chargeStart, mid: BLASTER.midCharge * k, max: BLASTER.maxCharge * k };
@@ -292,15 +293,30 @@ export class Player {
       const before = this.chargeTier();
       this.charge += dt;
       const after = this.chargeTier();
-      if (after > before) { sfx.charge(); game.fx.ring(this.x + this.w / 2, this.y + this.h / 2, after === 2 ? PAL.magenta : PAL.cyan, 26); }
+      if (after > before) { sfx.charge(); game.fx.ring(this.x + this.w / 2, this.y + this.h / 2, after === 2 ? PAL.magenta : PAL.cyan, 26); game.fx.screenFlash(after === 2 ? PAL.white : PAL.cyan, after === 2 ? 0.28 : 0.16); }
       this.action = this.charge > this.chargeTimes().start ? A.CHARGING : A.NONE;
+      if (this.action === A.CHARGING) {
+        const ct = this.chargeTimes();
+        sfx.chargeHum(Math.min(1, this.charge / ct.max));
+        this._spiral = (this._spiral || 0) + dt;
+        if (this._spiral > 0.045) {
+          this._spiral = 0;
+          const m = this.muzzle(), a = this.charge * 16 + Math.random(), R = 18 + after * 8;
+          const col = after >= 2 ? PAL.white : after === 1 ? PAL.magenta : PAL.cyan;
+          game.fx.spawn(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, -Math.cos(a) * R * 3.2, -Math.sin(a) * R * 3.2, 0.28, col, 2, 0, true);
+        }
+      }
     }
     if (this.charging && input.released.shoot) {
       const tier = this.chargeTier();
+      sfx.chargeHumStop();
       if (tier === 2) this._fireCharged(2, game); else if (tier === 1) this._fireCharged(1, game);
       this.charging = false; this.charge = 0; this.action = A.NONE;
     }
-    if (!input.held.shoot && !input.released.shoot) { this.charging = false; this.charge = 0; if (this.action === A.CHARGING) this.action = A.NONE; }
+    if (!input.held.shoot && !input.released.shoot) {
+      if (this.charging) sfx.chargeHumStop();
+      this.charging = false; this.charge = 0; if (this.action === A.CHARGING) this.action = A.NONE;
+    }
   }
   muzzle() { const mz = this.cls.muzzle; return spriteReady(this.cls.sprite) ? { x: this.x + this.w / 2 + this.facing * mz.x, y: this.y + this.h - mz.y } : { x: this.x + this.w / 2 + this.facing * 14, y: this.y + 13 }; }
   aimDir() {
@@ -328,16 +344,26 @@ export class Player {
     game.fx.spawn(m.x, m.y, 0, 0, 0.06, PAL.white, 6); sfx.shot();
   }
   _fireCharged(tier, game) {
-    const m = this.muzzle(), d = this.aimDir(); this.shootPose = 0.3;
+    const m = this.muzzle(), d = this.aimDir(); this.shootPose = 0.32;
+    const flick = !!this.cls.fists;
     if (tier === 1) {
-      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 400, vy: d.y * 400, r: 7, dmg: this.rollDamage(BLASTER.dmg.mid * this.st.blasterDmg, game, m), kind: 'mid', pierce: this.upgrades.has('pierce'), life: 1.1 }));
+      const pr = new Projectile({ x: m.x, y: m.y, vx: d.x * 400, vy: d.y * 400, r: 7, dmg: this.rollDamage(BLASTER.dmg.mid * this.st.blasterDmg, game, m), kind: 'mid', pierce: this.upgrades.has('pierce'), life: 1.1 });
+      pr.flick = flick; pr.trail = []; game.projectiles.push(pr);
       this.flashT = 0.12; this.flashMax = false; sfx.mid(); game.fx.shake(0.08);
     } else {
       const oc = this.upgrades.has('overcharge');
-      game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 460, vy: d.y * 460, r: oc ? 14 : 11, dmg: this.rollDamage(BLASTER.dmg.max * (oc ? 1.5 : 1) * this.st.blasterDmg, game, m), kind: 'max', pierce: true, isBeam: true, life: 1.3 }));
-      this.heavyT = 0.3; this.flashT = 0.16; this.flashMax = true;
-      sfx.beam(); game.fx.shake(FEEL.shake.beamFire); this.vx -= this.facing * 60;
+      const pr = new Projectile({ x: m.x, y: m.y, vx: d.x * 460, vy: d.y * 460, r: oc ? 14 : 11, dmg: this.rollDamage(BLASTER.dmg.max * (oc ? 1.5 : 1) * this.st.blasterDmg, game, m), kind: 'max', pierce: true, isBeam: true, life: 1.3 });
+      pr.flick = flick; pr.trail = []; pr._w0 = Math.random() * 8; game.projectiles.push(pr);
+      this.flashT = 0.18; this.flashMax = true;  // recoil is the shootmax pose, not the saber heavy slash
+      sfx.beam();
+      game.fx.stop(FEEL.hitstop.beamFire);
+      game.fx.shake(FEEL.shake.beamFire);
+      game.fx.kick(d.x * FEEL.kick.beamFire, d.y * FEEL.kick.beamFire);
+      game.fx.haptic(22);
+      this.vx -= this.facing * 60;
       game.fx.burst(m.x, m.y, PAL.magenta, 10, 120, 0.25, 3);
+      game.fx.ring(m.x, m.y, PAL.white, 28); game.fx.ring(m.x, m.y, PAL.magenta, 18);
+      game.fx.screenFlash(PAL.white, 0.16);
     }
   }
   _fireSpecial(w, game) {
@@ -396,7 +422,7 @@ export class Player {
     }
     this.hp -= dmg; this.iframes = PLAYER.iframes * this.st.iframes; this.hurtT = PLAYER.hurtTime; this.trailDelay = 0.7;
     const kb = Math.max(0.2, 1 - this.st.knockResist);
-    this.vx = dir * PLAYER.knockX * kb; this.vy = -PLAYER.knockY * 0.6 * (0.5 + 0.5 * kb); this.action = A.NONE; this.charging = false; this.charge = 0;
+    this.vx = dir * PLAYER.knockX * kb; this.vy = -PLAYER.knockY * 0.6 * (0.5 + 0.5 * kb); this.action = A.NONE; this.charging = false; this.charge = 0; sfx.chargeHumStop();
     this.setState(S.HURT); this.dashCarry = false;
     game.fx.stop(FEEL.hitstop.playerHurt); game.fx.shake(FEEL.shake.playerHurt); game.fx.haptic(25); sfx.hurt();
     game.fx.burst(this.x + this.w / 2, this.y + this.h / 2, PAL.white, 8, 120, 0.3, 2);
@@ -418,7 +444,7 @@ export class Player {
       x: this.x + this.w / 2, y: this.y + this.h, facing: this.facing, state: this.state, t: this.animT, shoot: this.shootPose > 0, action: this.action, slashT: this.slashT, combo: this.combo, tint,
       // sprite-selection extras (ignored by the procedural fallback)
       stateT: this.stateTime, vy: this.vy, flip: this.dashCarry, chargeTier: this.charging ? this.chargeTier() : 0, slashDur: def ? def.time : 0.22, airSeg: this.airSeg,
-      sprite: this.cls.sprite, landT: this.landT, runEndT: this.runEndT, blockT: this.blockT, heavyT: this.heavyT, deadT: this.deadT, shootMax: false,
+      sprite: this.cls.sprite, landT: this.landT, runEndT: this.runEndT, blockT: this.blockT, heavyT: this.heavyT, deadT: this.deadT, shootMax: !!(this.flashMax || this.heavyT > 0),
     };
   }
   draw(ctx, time) {
@@ -429,22 +455,28 @@ export class Player {
       return;
     }
     if (this.iframes > 0 && this.state !== S.HURT && Math.floor(time * 30) % 2 === 0) return;
-    // charge aura
+    // charge aura + hand orb (sprite VFX with procedural glow / spiral)
     if (this.action === A.CHARGING) {
       const tier = this.chargeTier(); const col = tier === 2 ? (Math.floor(time * 20) % 2 ? PAL.magenta : PAL.white) : tier === 1 ? PAL.cyan : PAL.cyanDim;
-      drawGlow(ctx, this.x + this.w / 2, this.y + this.h / 2, 24 + tier * 8 + Math.sin(time * 40) * 3, col, 0.55);
+      const pulse = 1 + Math.sin(time * 12) * 0.12;
+      const cx = this.x + this.w / 2, cy = this.y + this.h / 2;
+      drawGlow(ctx, cx, cy, (24 + tier * 10) * pulse, col, 0.5 + tier * 0.12);
+      ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = 0.3 + 0.3 * pulse; ctx.lineWidth = 1.5 + tier * 0.5;
+      ctx.strokeRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2); ctx.restore();
     }
     drawPlayerPose(ctx, this.pose(this.state === S.HURT ? PAL.white : null), time);
+    if (this.action === A.CHARGING) {
+      const m = this.muzzle();
+      drawCharge(ctx, m.x, m.y, this.charge, this.chargeTier(), time, !!this.cls.fists);
+    }
     const spr = spriteReady(this.cls.sprite);
     if (!spr && (this.action.startsWith('SLASH') || this.action === A.AIR_SLASH)) drawSaber(ctx, this);
     else if (spr && this.cls.fists && (this.action.startsWith('SLASH') || this.action === A.AIR_SLASH)) drawFist(ctx, this);   // sprites carry their own slash VFX
     // neon muzzle flash at the forward hand (blaster has no gun in the sprite pack)
-    if (this.flashT > 0 && spr) {
-      const m = this.muzzle(), k = this.flashT / (this.flashMax ? 0.16 : 0.1), col = this.flashMax ? PAL.magenta : PAL.cyan;
-      drawGlow(ctx, m.x, m.y, 10 + 14 * k * (this.flashMax ? 1.6 : 1), col, 0.9);
-      drawGlow(ctx, m.x, m.y, 5 + 5 * k, PAL.white, 0.95);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k + 0.2); ctx.fillStyle = col;
-      const L = (this.flashMax ? 16 : 9) * (0.5 + k); ctx.fillRect(m.x, m.y - 1, this.facing * L, 2); ctx.fillRect(m.x - 1, m.y - L / 3, 2, L * 2 / 3); ctx.restore();
+    if (this.flashT > 0) {
+      const m = this.muzzle(), k = this.flashT / (this.flashMax ? 0.18 : 0.12);
+      const ang = Math.atan2(this.aimDir().y, this.aimDir().x);
+      drawMuzzle(ctx, m.x, m.y, ang, k, this.flashMax ? 2 : 0, !!this.cls.fists);
     }
   }
 }

@@ -13,6 +13,7 @@ import { RiotShieldEnforcer, HoverDroneSniper } from './enemies.js';
 import { IgnisVulture, drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
 import { overlap, center, findLockTarget } from './combat.js';
+import { spawnImpact, drawVfxAnims } from './beamvfx.js';
 import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, WHEEL_SLOTS } from './hud.js';
 import { writeSave } from './save.js';
 import { sfx } from './audio.js';
@@ -140,7 +141,7 @@ export class GameScene {
           const res = t.takeHit({ dmg: pr.dmg, element: pr.element, dir: Math.sign(pr.vx) || 1, source: box, burn: pr.burn, isBeam: pr.isBeam }, this);
           if (pr.hitSet) pr.hitSet.add(t);
           if (res === 'blocked') { pr.alive = false; break; }
-          if (res === 'hit') { this.fx.burst(pr.x, pr.y, pr.color, 6, 120, 0.2, 2); if (!pr.pierce) { pr.alive = false; break; } }
+          if (res === 'hit') { if (pr.kind === 'mid' || pr.kind === 'max') spawnImpact(this.fx, pr.x, pr.y, pr.kind === 'max' ? 2 : 1, pr.flick); else this.fx.burst(pr.x, pr.y, pr.color, 6, 120, 0.2, 2); if (!pr.pierce) { pr.alive = false; break; } }
           if (res === 'immune' && !pr.isBeam) { pr.alive = false; break; }
         }
       } else if (p.alive) {
@@ -206,7 +207,7 @@ export class GameScene {
     const c = this.cam, fx = this.fx, t = this.time;
     this.backdrop.draw(ctx, c, t, W);
     ctx.save();
-    ctx.translate(Math.round(-c.x + fx.shakeX), Math.round(-c.y + fx.shakeY));
+    ctx.translate(Math.round(-c.x + fx.shakeX + fx.kickX), Math.round(-c.y + fx.shakeY + fx.kickY));
     const sx = Math.max(0, Math.floor(c.x)), sw = Math.min(this.level.pxW - sx, Math.ceil(W) + 2);
     ctx.drawImage(this.level.art, sx, 0, sw, 360, sx, 0, sw, 360);
     this.level.drawDynamic(ctx, c, t);
@@ -224,7 +225,7 @@ export class GameScene {
     }
     this.player.draw(ctx, t);
     for (const pr of this.projectiles) pr.draw(ctx, t);
-    fx.drawParticles(ctx);
+    fx.drawParticles(ctx); drawVfxAnims(ctx, fx);
     if (this.sub === 'play') drawReticle(ctx, this.player, t);
     fx.drawTexts(ctx);
     ctx.restore();

@@ -122,7 +122,7 @@ export function drawWheel(ctx, g, W) {
 export function drawBanner(ctx, g, W) {
   const b = g.bannerData; if (!b) return;
   const k = Math.min(1, (b.max - b.t) * 6, b.t * 4);
-  const h = 34, y = 70;
+  const h = 34, y = 100;  // below the Souls HUD + upgrade chips
   ctx.globalAlpha = k;
   ctx.fillStyle = 'rgba(7,7,15,0.85)'; ctx.fillRect(0, y, W, h);
   ctx.fillStyle = b.color; ctx.fillRect(0, y, W, 2); ctx.fillRect(0, y + h - 2, W, 2);

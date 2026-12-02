@@ -65,10 +65,11 @@ export const SWORD = {
 };
 
 export const FEEL = {
-  hitstop: { swordHit: 0.05, finisher: 0.08, beamHit: 0.06, playerHurt: 0.09, deflect: 0.04, bossPhase: 0.18, bossDeath: 0.30 },
+  hitstop: { swordHit: 0.05, finisher: 0.08, beamHit: 0.06, beamFire: 0.05, playerHurt: 0.09, deflect: 0.04, bossPhase: 0.18, bossDeath: 0.30 },
   shake: { swordHit: 0.18, finisher: 0.32, beamFire: 0.22, playerHurt: 0.45, bossSlam: 0.55, explosion: 0.40, bossDeath: 0.9 },
   shakeMaxPx: 9,         // offset = maxPx * trauma^2
   shakeDecay: 1.8,       // trauma per second
+  kick: { beamFire: 14, decay: 16 },  // camera kick (px) + decay rate, visual only
 };
 
 export const TOUCH = {

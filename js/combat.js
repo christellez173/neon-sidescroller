@@ -7,6 +7,7 @@
 import { BLASTER, PAL } from './config.js';
 import { EL, multiplier } from './elements.js';
 import { drawGlow } from './fx.js';
+import { drawMidShot, drawMaxShot, spawnImpact } from './beamvfx.js';
 
 export const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 export const center = (e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
@@ -26,6 +27,22 @@ export class Projectile {
   update(dt, game) {
     this.life -= dt; if (this.life <= 0) { this.alive = false; return; }
     this.vy += this.grav * dt; this.x += this.vx * dt; this.y += this.vy * dt;
+    if (this.trail) {
+      this._trailT = (this._trailT || 0) + dt;
+      if (this._trailT > 0.018) {
+        this._trailT = 0;
+        this.trail.push({ x: this.x, y: this.y, a: Math.atan2(this.vy, this.vx) });
+        if (this.trail.length > (this.kind === 'max' ? 6 : 4)) this.trail.shift();
+      }
+    }
+    if (this.kind === 'max') {
+      this.sparkT = (this.sparkT || 0) + dt;
+      if (this.sparkT > 0.045) {
+        this.sparkT = 0;
+        const a0 = Math.atan2(this.vy, this.vx), a = a0 + (Math.random() - 0.5) * 1.1;
+        game.fx.spawn(this.x - Math.cos(a0) * 18, this.y - Math.sin(a0) * 18, Math.cos(a) * 50, Math.sin(a) * 70 - 20, 0.22, Math.random() < 0.5 ? PAL.magenta : PAL.white, 2, 70, true);
+      }
+    }
     const lvl = game.level;
     if (this.melts) {
       const melted = lvl.meltBarriers(this.x - this.r - 8, this.y - this.r - 14, this.r * 2 + 16, this.r * 2 + 28);
@@ -34,21 +51,21 @@ export class Projectile {
     }
     if (this.kind === 'wave' && lvl.solidAtPx(this.x + Math.sign(this.vx) * 12, this.y - 10)) { this.alive = false; return; }
     if (this.kind !== 'wave' && !this.isBeam && lvl.solidAtPx(this.x, this.y)) {
-      this.alive = false; game.fx.burst(this.x, this.y, this.color, 5, 80, 0.2, 2);
+      this.alive = false;
+      if (this.kind === 'mid' || this.kind === 'max') spawnImpact(game.fx, this.x, this.y, this.kind === 'max' ? 2 : 1, this.flick);
+      else game.fx.burst(this.x, this.y, this.color, 5, 80, 0.2, 2);
+    } else if (this.isBeam && lvl.solidAtPx(this.x, this.y)) {
+      const tile = (this.x / 24 | 0) + ',' + (this.y / 24 | 0);
+      if (this._wallTile !== tile) { this._wallTile = tile; spawnImpact(game.fx, this.x, this.y, 2, this.flick); }
     }
     if (this.y > lvl.pxH + 40) this.alive = false;
   }
   draw(ctx, t) {
     const a = Math.atan2(this.vy, this.vx);
     if (this.kind === 'max') {
-      drawGlow(ctx, this.x, this.y, this.r * 3.2, PAL.magenta, 0.9);
-      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(a);
-      ctx.fillStyle = PAL.white; ctx.fillRect(-this.r * 2.2, -this.r * 0.55, this.r * 3.2, this.r * 1.1);
-      ctx.fillStyle = PAL.magenta; ctx.globalAlpha = 0.7; ctx.fillRect(-this.r * 3.5, -this.r, this.r * 4.5, this.r * 2); ctx.globalAlpha = 1;
-      ctx.restore();
+      drawMaxShot(ctx, this, t);
     } else if (this.kind === 'mid') {
-      drawGlow(ctx, this.x, this.y, this.r * 3, PAL.cyan, 0.8);
-      ctx.fillStyle = PAL.white; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 0.7, 0, Math.PI * 2); ctx.fill();
+      drawMidShot(ctx, this, t);
     } else if (this.kind === 'small') {
       drawGlow(ctx, this.x, this.y, 9, this.deflected ? PAL.ok : this.color, 0.7);
       ctx.fillStyle = PAL.white; ctx.fillRect(this.x - 3, this.y - 2, 6, 4);

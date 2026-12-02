@@ -19,6 +19,7 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Dark-Souls style CLASS SELECT** (first launch + CLASS button on stage select, saved): **Vagabond** (agile duelist), **Striker** (gunslinger bruiser) and **Naked** (fists, lowest stats, LUCK 10), plus locked `???` slots. Roster is data-driven (`js/classes.js`), see `docs/ARCHITECTURE.md` section 8.
 * **Real sprites** (pixramen's Vagabond, OcO's Striker; see `CREDITS.md`).
 * **Stamina** for dashes and melee only (shooting is free), **perfect dodge** (dash just before a hit, luck-boosted negate + slow-mo), **luck** (crits, drops, lucky dodge, last stand), **Souls-style HUD** (HP bar with draining trail, stamina bar, wide boss bar).
+* **Charged blast VFX** (v0.2.1): Energy Cannon sprites from Mr.GoldVN's Pixel Beam VFX Pack, with a growing charge orb, spiral motes, muzzle burst, mid-tier comet, max beam (Naked gets a fist-energy flick wave), impact rings, a rising charge hum, and a short camera kick / hit-stop on the max shot. Shooting still costs no stamina; damage and charge times are unchanged.
 
 ## Run it
 Any static file server works. ES modules need http://, not file://.

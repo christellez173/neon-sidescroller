@@ -231,3 +231,6 @@ If a hit lands within `DODGE.window` (+`touchBonus` on touch) of a dash start, i
 
 ### 8.5 Luck (`LUCK` in config.js; per class 0-10)
 Crit chance `luck x 2%` (damage x(1.5 + 0.05 x luck)); `luck x 1.2%` chance to negate any hit ("LUCKY DODGE"); `luck x 3%` chance a killing blow leaves 1 HP ("LAST STAND", once per life); enemy drops scale with luck (health pellet `30% + 2.5% x luck`, rare big capsule `0.6% x luck`, very rare blaster module `0.4% x luck`).
+
+### 8.6 Charged-blast VFX (v0.2.1)
+The mid and max blaster shots (and Naked's flick) use a trimmed atlas at `assets/sprites/chargeblast/` packed from Mr.GoldVN's free Energy Cannon sheets (`tools/pack-chargeblast.py`). `js/beamvfx.js` draws the charge orb, muzzle burst, traveling beam/comet/flick and impact one-shots; `fx.js` adds camera kick and sprite anims. **Do not change `BLASTER` damage, speed, radius, pierce or charge times when editing this** — VFX only. Add frames by extending the packer and the `anims` names `charge orb muzzle beam mid end impact flick flickimpact`.

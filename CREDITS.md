@@ -14,5 +14,12 @@
 
 The raw packs are **not** redistributed in this repository; `tools/pack-vagabond.py` and `tools/pack-striker.py` rebuild the atlases from a locally downloaded copy.
 
+
+## Visual effects
+
+* **Energy Cannon** frames (charge-up, muzzle, beam, impact) — *Pixel Beam VFX Pack* by **Mr.GoldVN** (mrgolddevk4)
+  https://mrgoldvn.itch.io/pixel-beam-vfx-pack
+  License (LICENSE.txt in the pack, also stated on the itch.io page): free ($0); use and modify in personal and commercial projects, royalty-free; credit appreciated (not required) as "VFX by mrgolddevk4"; do not resell or redistribute the assets as an asset pack. Only the Energy Cannon frames the game uses are included (`assets/sprites/chargeblast/`), re-packed into a trimmed atlas. Procedural glow, trails, sparks and the Naked "flick" crescent are derived from those frames. The raw pack is **not** redistributed; `tools/pack-chargeblast.py` rebuilds the atlas from a locally downloaded copy.
+
 ## Tools
 Capacitor (Android wrapper), Pillow (atlas packing), Playwright (headless tests).
