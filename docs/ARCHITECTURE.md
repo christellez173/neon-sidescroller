@@ -270,7 +270,7 @@ Cached strips from the Warped City atlas `assets/bg/city/city.{png,json}`: skyli
 
 ## 10. v0.4.0: souls-like bosses (`js/soulsboss.js`)
 
-Replaces the old flying `IgnisVulture` FSM (kept in `boss.js` only as a procedural fallback icon). Sprites: `assets/sprites/bosses/bosses.{png,json}` (built by `tools/pack-bosses.py`): `ig_*` (Ignis, Engvee boss creature, 0.75x downscale) and `gm_*`/`gr_*` (Juggernaut, Kronovi golem; `gr_` = red recolour for phase 2).
+Replaces the old flying `IgnisVulture` FSM (kept in `boss.js` only as a procedural fallback icon). Sprites: `assets/sprites/bosses/bosses.{png,json}` (built by `tools/pack-bosses.py`): `ig_*` (Ignis, Bruno Farias scythe reaper, native 80x80 cells drawn at 3x nearest-neighbour) and `gm_*`/`gr_*` (Juggernaut, Kronovi golem; `gr_` = red recolour for phase 2).
 
 ### 10.1 Framework
 `SoulsBoss` runs a **move = list of timed steps** `{d, anim, f0, f1, tele, track, lockAt, vx, air, hit, on, tick, land, rec}`. Frame = lerp(f0, f1, t/d). `tele` ('red' | 'gold' | 'beamline') draws the tell (glow + `!`), `track` makes the boss face the player until `lockAt`, `hit` is a melee rect relative to the boss feet that goes through `player.hurt()` (so perfect dodge, luck and last stand apply), `rec` marks the recovery (punish) window, `air` is a ballistic leap with a `land` callback. Tempo (`speed`) scales durations: 1.0 phase 1, 1.25 phase 2.
@@ -280,18 +280,20 @@ Brain: pick a move (distance-weighted, never the same move 3x, not the last one)
 **Death:** `dying` (slow-mo, collapse anim, embers). Ignis shows **GREAT FOE VANQUISHED** (HUD `drawVanquished`) then calls `game.onBossDefeated` (weapon unlock/persistence unchanged); the Juggernaut calls `Enemy.die` (XP shards, drops) via `Juggernaut.finishHook`.
 Contract with the game: `alive, hp, maxHp, name, title, poise, poiseMax, stagger, phase, state, begin(), takeHit(), update(), draw()` (+ `boss:true` for the zone mini-boss bar). The HUD draws the name, HP bar (with damage trail), PHASE II tag and a gold poise sliver.
 
-### 10.2 IGNIS, THE THERMAL REAPER (520 HP, THERMAL immune, weak to CRYO x2.5)
+### 10.2 IGNIS, THE THERMAL REAPER (640 HP, THERMAL immune, weak to CRYO x2.5)
+The pack has one attack strip (atk 0-2 wind-up, 3 crescent flash, 4-5 spin/sweep, 6-7 recover), so every move is that strip timed, held, repeated or sped up, plus code VFX (`crescent` projectile in `combat.js`, ground fire waves, ember rain). Every damaging move winds up >= 0.65 s (>= 0.52 s at phase-2 tempo).
 | Move | Phase | Tell | Notes |
 |---|---|---|---|
-| Swipe | 1+ | rears up 0.7 s (red) | single claw, 4 dmg, long recovery |
-| Combo | 1+ | red | claw, **delayed claw** (holds 0.45 s: bait), heavy overhead (6 dmg) |
-| Seize (grab) | 1+ | **gold** 0.95 s | 7 dmg + throw; dash it |
-| Leap | 1+ | crouch 0.65 s | lands on you, 5 dmg; phase 2 adds 2 ground shockwaves |
-| Quake Roar | 1+ | red 0.85 s | ground waves both ways (jump); phase 2: second pair |
-| Flame Breath | 2 | red 0.85 s | 1.15 s cone, 3 dmg/tick |
-| Four-hit String | 2 | red | quick, quick, delayed, overhead |
-| Double Leap | 2 | red | two leaps with shockwaves |
-| Ember Rain | 2 | floor markers 1 s | pillars drop, one gap is safe |
+| Slash | 1+ | red 0.65 s | single sweep, 4 dmg, long recovery |
+| Combo | 1+ | red | slash, **feinted slash** (scythe held 0.5 s with no tell, then a 0.18 s flash), heavy finisher (6 dmg + ground wave) |
+| Reap (grab) | 1+ | **gold** 0.95 s | hooking lunge, 7 dmg + grab; dash it |
+| Dash-Slash | 1+ | red 0.65 s | crosses the floor with the sweep out front, 5 dmg |
+| Crescent | 1+ | red 0.7 s | flaming crescent projectile (phase 2: a second one higher, jump/duck the right one) |
+| Twin Crescent | 2 | red | two crescents at different heights/speeds |
+| Four-hit String | 2 | red | slash, slash, feinted slash, dash-slash |
+| Hellfire Wave | 2 | red 0.85 s | ground fire both ways, repeated once (jump) |
+| Ember Rain | 2 | floor markers 1.05 s | pillars drop, one gap is safe |
+Intro: the Death strip reversed (embers coalesce), then a wind-up roar. Death: the Death strip (dissolves into embers), then the vanquished banner. Phase 2: transform pose + hellfire.
 
 ### 10.3 JUGGERNAUT MK-II (150 HP, poise 55, lives in the F combat zone)
 Punch (0.75 s tell) / Smash (punch, delayed punch, overhead slam + shockwaves) / Cannon Arm (aimed shells; 2-3 round string) / Seize (gold, 7 dmg). Phase 2 (red-lined): Overcharge Beam (red floor line 1.1 s, then a beam at shin height, jump it) and 4-shell Barrage.

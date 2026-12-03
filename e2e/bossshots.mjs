@@ -21,9 +21,9 @@ await page.waitForTimeout(250); await shot('boss-stagger-riposte');
 console.log(JSON.stringify(await info()));
 // phase 2
 await page.evaluate(() => { const g = NOX.scene, b = g.boss; b.stagger = 0; b.hp = b.maxHp * 0.505; b.takeHit({ dmg: 6, element: 'neutral', dir: 1, source: g.player }, g); });
-await page.waitForTimeout(1100); await shot('boss-phase2-transform');
+await page.waitForTimeout(1100); console.log('TR', JSON.stringify(await page.evaluate(() => { const b = NOX.scene.boss; return { st: b.state, a: b.anim, f: b.frame, sc: b.scale }; }))); await shot('boss-phase2-transform');
 await page.waitForTimeout(2200);
-await page.evaluate(() => { const g = NOX.scene, b = g.boss; g.player.x = b.x - 160; b._start('breath', g); });
+await page.evaluate(() => { const g = NOX.scene, b = g.boss; g.player.x = b.x - 160; b._start('hellwave', g); });
 await page.waitForTimeout(1500); await shot('boss-phase2-breath');
 console.log(JSON.stringify(await info()));
 // death

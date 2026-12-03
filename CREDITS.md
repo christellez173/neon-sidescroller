@@ -34,8 +34,8 @@ Only the frames used are included, re-packed into `assets/sprites/enemies/enemie
 
 ## Bosses (v0.4.0)
 
-* **Ignis** uses the **FREE 2D Sideview Boss Creature** by **Engvee**. https://engvee.itch.io/free-2d-sideview-boss-creature
-  License (per the itch.io page): free, commercial and non-commercial use, quantity not limited. 3D model by Maksim Bugrimov (https://www.artstation.com/maxbugor). Used: Idle, Walk, Run, Attack 1-3, Jump, Shout, Hit, Death, Appear (x192 sheets, downscaled 0.75, ember-tinted at runtime).
+* **Ignis** uses **Free - Pixel Art Character Boss** by **Bruno Farias**. https://bruno-farias.itch.io/sidescroller-character-boss
+  License (per the itch.io page): free for personal and commercial use, modification allowed. Used: Idle/Move, Attack, Hit, Death (drawn 3x nearest-neighbour; the Appear animation is the Death strip reversed; fire VFX and crescent projectiles are drawn in code).
 * **Juggernaut MK-II** uses **Boss: Mecha-Stone Golem [FREE]** by **Kronovi-**. https://darkpixel-kronovi.itch.io/mecha-golem-free
   License (per the itch.io page): free; commercial and non-commercial use, editing allowed, credit appreciated; reselling/redistributing the pack is prohibited. Used: all body animations, plus a red recolour for phase 2.
 

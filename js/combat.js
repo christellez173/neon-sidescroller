@@ -102,6 +102,15 @@ export class Projectile {
       drawGlow(ctx, this.x, this.y, 18, PAL.fire, 0.8);
       ctx.fillStyle = PAL.fire; ctx.beginPath(); ctx.moveTo(this.x - 9, this.y + 8); ctx.lineTo(this.x, this.y + 8 - h); ctx.lineTo(this.x + 9, this.y + 8); ctx.fill();
       ctx.fillStyle = PAL.white; ctx.fillRect(this.x - 2, this.y + 2, 4, 6);
+    } else if (this.kind === 'crescent') {
+      // flaming crescent slash (visual radius = hit radius r)
+      const dir = Math.sign(this.vx) || 1;
+      drawGlow(ctx, this.x, this.y, this.r * 2.2, PAL.hot, 0.55);
+      ctx.save(); ctx.translate(this.x, this.y); ctx.scale(dir, 1);
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = PAL.fire; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(-this.r * 0.5, 0, this.r * 1.05, -1.15, 1.15); ctx.stroke();
+      ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-this.r * 0.5, 0, this.r * 1.05, -1.05, 1.05); ctx.stroke();
+      ctx.restore();
     } else if (this.kind === 'rain') {
       drawGlow(ctx, this.x, this.y, 12, PAL.hot, 0.8);
       ctx.fillStyle = PAL.fire; ctx.fillRect(this.x - 3, this.y - 10, 6, 14);

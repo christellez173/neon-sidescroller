@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
 """Pack the boss atlases used by js/soulsboss.js -> assets/sprites/bosses/bosses.{png,json}.
-Usage: pack-bosses.py ENGVEE_X192_DIR GOLEM_CHARACTER_SHEET_PNG
-  Engvee "FREE 2D Sideview Boss Creature" (x192p_Spritesheets)  -> ig_* anims (IGNIS)
+Usage: pack-bosses.py REAPER_Dead_anin_PNG GOLEM_CHARACTER_SHEET_PNG
+  Bruno Farias "Free - Pixel Art Character Boss" (Dead_anin.png) -> ig_* anims (IGNIS)
   Kronovi "Mecha-Stone Golem" Character_sheet.png                -> gm_* (cyan) and gr_* (red, phase 2) anims (JUGGERNAUT)
 Raw packs are not redistributed (see CREDITS.md)."""
 import sys, json, colorsys
 from PIL import Image
-S_ENG = {'idle': (5, 6, 2), 'walk': (4, 5, 1), 'run': (4, 4, 1), 'a1': (4, 6, 1), 'a2': (4, 6, 1), 'a3': (6, 5, 2),
-         'jump': (4, 6, 1), 'shout': (5, 6, 2), 'hit': (4, 4, 1), 'death': (5, 6, 1), 'appear': (4, 6, 1)}
-FILES = {'idle': 'Idle', 'walk': 'Walk', 'run': 'Run', 'a1': 'Attack_01', 'a2': 'Attack_02', 'a3': 'Attack_03', 'jump': 'Jump', 'shout': 'Shout', 'hit': 'Hit', 'death': 'Death', 'appear': 'Appear'}
-FPS = {'idle': 10, 'walk': 12, 'run': 18, 'a1': 24, 'a2': 24, 'a3': 15, 'jump': 24, 'shout': 15, 'hit': 24, 'death': 15, 'appear': 18}
-LOOP = {'idle', 'walk', 'run'}
-SC = 0.75
-eng, golem = sys.argv[1], sys.argv[2]
+SC = 1
+reaper, golem = sys.argv[1], sys.argv[2]
 anims = {}; sheets = []   # (name, [frame images], meta)
 
-for k, (c, r, step) in S_ENG.items():
-    im = Image.open(f'{eng}/{FILES[k]}.png').convert('RGBA'); cw, ch = im.width // c, im.height // r
-    fr = []
-    for i in range(c * r):
-        f = im.crop(((i % c) * cw, (i // c) * ch, (i % c + 1) * cw, (i // c + 1) * ch))
-        if f.getchannel('A').getbbox(): fr.append(f)
-    fr = fr[::step] if k not in ('a3',) else fr[::1]
-    sheets.append(('ig_' + k, fr, dict(fps=FPS[k] / step if k != 'a3' else 15, loop=k in LOOP, ox=128, oy=182, scale=SC)))
-
+# Bruno Farias "Free - Pixel Art Character Boss": Dead_anin.png is a 12x4 grid of 80x80 cells.
+#   row0 idle (8) | row1 attack (8: wind-up, crescent flash, spin, sweep, recover) | row2 hit (2) | row3 death-into-embers (12)
+rp = Image.open(reaper).convert('RGBA')
+def rrow(r):
+    out = []
+    for c in range(12):
+        f = rp.crop((c * 80, r * 80, c * 80 + 80, r * 80 + 80))
+        if f.getchannel('A').getbbox(): out.append(f)
+    return out
+R = {'idle': rrow(0), 'atk': rrow(1), 'hit': rrow(2), 'death': rrow(3)}
+R['appear'] = R['death'][::-1]; R['walk'] = R['idle']
+RF = {'idle': 8, 'walk': 8, 'atk': 12, 'hit': 10, 'death': 10, 'appear': 8}
+for k, fr in R.items():
+    sheets.append(('ig_' + k, fr, dict(fps=RF[k], loop=k in ('idle', 'walk'), ox=37, oy=62, scale=1)))
 def recolor(img):  # cyan crystal glow -> hot red/orange (phase 2)
     img = img.copy(); px = img.load()
     for y in range(img.height):

@@ -1,8 +1,8 @@
 /**
  * soulsboss.js — Souls-like boss framework + the two bosses built on it.
  *
- *  IGNIS (stage 1 boss)     Engvee "Boss Creature" sprites, ember-tinted. Ground fighter with telegraphed, delayed and feinted
- *                           claws, a grab, a leap, a quake roar; at 50% HP it TRANSFORMS (new moves, +25% tempo, fire aura).
+ *  IGNIS (stage 1 boss)     Bruno Farias scythe-reaper sprites (3x), fire accents. Telegraphed/delayed/feinted scythe swings, a combo,
+ *                           a grab, a dash-slash, crescent projectiles; at 50% HP it TRANSFORMS (new moves, +25% tempo, hellfire).
  *  JUGGERNAUT (mini-boss)   Kronovi Mecha-Stone Golem sprites. Piston punches, delayed smash, cannon arm, a grab and (phase 2)
  *                           an overcharge beam. Same poise / phase rules, lives inside the combat zone.
  *
@@ -236,86 +236,94 @@ export class SoulsBoss {
 }
 
 // ====================================================================================== IGNIS
+// Bruno Farias scythe reaper (80x80 cells, drawn 3x nearest-neighbour). The pack has ONE attack animation (atk 0-7):
+//   0-2 scythe drawn back (wind-up) | 3 white crescent flash | 4-5 spin + horizontal sweep (the damaging frames) | 6-7 recover
+// Every move is built from timing/holding/speeding that strip plus VFX (crescent slash projectile, fire, ground waves).
 const IG = { walk: 52, run: 130 };
 export class Ignis extends SoulsBoss {
   constructor(arena, floorY) {
-    super({ kind: 'ignis', name: 'IGNIS, THE THERMAL REAPER', title: 'THERMAL REAPER', pre: 'ig_', w: 44, h: 76, scale: 1.12, hp: 520, poise: 90,
+    super({ kind: 'ignis', name: 'IGNIS, THE THERMAL REAPER', title: 'THERMAL REAPER', pre: 'ig_', w: 40, h: 112, scale: 3, hp: 640, poise: 90,
       bounds: { x0: arena.x0, x1: arena.x1 }, floorY, x: arena.x1 - 150 });
-    this.phase2Name = 'IGNIS UNBOUND'; this.phase2Sub = 'Ember cracks open. Faster. New moves.';
-    this.walkSpeed = IG.walk; this.runSpeed = IG.run; this.hotTint = '#ff5a10'; this.hotAlpha = 0.28; this.deathTime = 5.4; this.fadeAt = 2.6; this.deathPulse = 1.6;
-    this.arena = arena;
+    this.phase2Name = 'IGNIS UNBOUND'; this.phase2Sub = 'Hellfire ignites the scythe. Faster. New moves.';
+    this.walkSpeed = IG.walk; this.runSpeed = IG.run; this.hotTint = '#ff5a10'; this.hotAlpha = 0.3; this.deathTime = 5.4; this.fadeAt = 9; this.deathPulse = 1.5;
+    this.arena = arena; this.idleFps = 8;
   }
   auraColor() { return PAL.fire; }
   staggerAnim() { return 'hit'; }
-  staggerFrame(k) { return Math.min(15, k * 3 * 16 * 0.5) ; }
-  transAnim() { return 'shout'; } transFrame(t) { return Math.min(14, t * 9); }
-  deathAnim() { return 'death'; } deathFrame(t) { return Math.min(29, t * 15); }
+  staggerFrame(k) { return k < 0.12 ? 0 : 1; }
+  transAnim() { return 'atk'; } transFrame(t) { return Math.min(2, t * 1.6); }
+  deathAnim() { return 'death'; } deathFrame(t) { return Math.min(11, t * 7); }
   finish(game) { game.fx.explosion(center(this).x, center(this).y, 3); game.fx.screenFlash('#ffffff', 0.8); game.onBossDefeated(this); }
 
   _intro(dt, game) {
-    const t = this.t;
-    if (t < 1.5) { this.anim = 'appear'; this.frame = Math.min(22, t / 1.5 * 22); this.facing = -1; if (Math.random() < 0.6) game.fx.spawn(this.x + Math.random() * this.w, this.floorY, (Math.random() - 0.5) * 60, -60, 0.6, PAL.fire, 3, 0, true); }
-    else if (t > 3.1) { this.anim = 'idle'; this.frame = (t * 5) | 0; }
-    else { this.anim = 'shout'; this.frame = Math.min(14, (t - 1.5) * 9); if (t > 1.7 && !this.roared) { this.roared = true; game.fx.shake(0.7); game.fx.ring(center(this).x, center(this).y, PAL.hot, 70); sfx.warn(); } }
-    if (this.roared && t > 2.4 && t < 3.0) game.fx.shake(0.1);
+    const t = this.t, c = center(this);
+    if (t < 1.6) { this.anim = 'appear'; this.frame = Math.min(11, t / 1.6 * 11); this.facing = -1; if (Math.random() < 0.7) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 80, (Math.random() - 0.5) * 40, -50, 0.7, Math.random() < 0.5 ? PAL.fire : '#ffd24a', 2, 0, true); }
+    else if (t < 3.1) { this.anim = 'atk'; this.frame = Math.min(2, (t - 1.6) * 3); if (t > 2.0 && !this.roared) { this.roared = true; game.fx.shake(0.7); game.fx.ring(c.x, c.y, PAL.hot, 70); game.fx.burst(c.x, c.y, PAL.fire, 24, 260, 0.6, 3, 0, true); sfx.warn(); } }
+    else { this.anim = 'idle'; this.frame = (t * 8) | 0; }
+  }
+  update(dt, game) {
+    super.update(dt, game);
+    if (!this.alive || this.state === 'dying') return;
+    // flame accents licking off the scythe blade (up-left of the body in the sprite, mirrored with facing)
+    if (Math.random() < (this.phase === 2 ? 0.7 : 0.25)) {
+      const c = center(this), f = this.facing;
+      game.fx.spawn(c.x - f * 38 + (Math.random() - 0.5) * 14, this.y + 6 + Math.random() * 30, (Math.random() - 0.5) * 20, -40 - Math.random() * 40, 0.5, Math.random() < 0.5 ? PAL.fire : '#ffd24a', 2, 0, true);
+    }
   }
   pool() {
     const m = [
-      { name: 'swipe', w: 3, r: [20, 70] }, { name: 'combo', w: 3, r: [30, 80] }, { name: 'grab', w: 2, r: [20, 60] },
-      { name: 'leap', w: 2, r: [110, 280] }, { name: 'quake', w: 1, r: [0, 400] },
+      { name: 'slash', w: 3, r: [20, 90] }, { name: 'combo', w: 3, r: [30, 100] }, { name: 'reap', w: 2, r: [20, 70] },
+      { name: 'dash', w: 2.5, r: [110, 320] }, { name: 'crescent', w: 2, r: [140, 420] },
     ];
-    if (this.phase === 2) m.push({ name: 'breath', w: 2.5, r: [90, 200] }, { name: 'string', w: 3, r: [20, 80] }, { name: 'rain', w: 1.5, r: [0, 400] }, { name: 'doubleleap', w: 1.5, r: [100, 300] });
+    if (this.phase === 2) m.push({ name: 'string', w: 3, r: [20, 100] }, { name: 'rain', w: 1.5, r: [0, 420] }, { name: 'twin', w: 2, r: [120, 420] }, { name: 'hellwave', w: 1.5, r: [0, 420] });
     return m;
   }
   moves() {
-    const claw = (windup, hold, dmg = 4, reach = 66) => ([
-      { d: windup, anim: 'a1', f0: 0, f1: 5, tele: 'red', track: true, lockAt: windup * 0.6, pulse: true, on: () => sfx.warn && 0 },
-      ...(hold ? [{ d: hold, anim: 'a1', f0: 5, f1: 5.4, tele: null, track: false }] : []),
-      { d: 0.2, anim: 'a1', f0: 6, f1: 11, vx: 240, hit: { x0: -14, x1: reach, y0: 0, y1: 64, dmg, shake: 0.3 }, on: (b) => { b.tele = null; sfx.dash && sfx.dash(); } },
-    ]);
-    const recov = (d, f0 = 12, f1 = 23, anim = 'a1') => ({ d: d * 0.85, anim, f0, f1, rec: true });
-    const slam2 = (windup) => ([
-      { d: windup, anim: 'a2', f0: 0, f1: 4, tele: 'red', track: true, lockAt: windup * 0.5, pulse: true },
-      { d: 0.22, anim: 'a2', f0: 5, f1: 10, vx: 220, hit: { x0: -14, x1: 68, y0: 0, y1: 70, dmg: 6, shake: 0.5 }, on: (b) => { b.tele = null; },
-        tick: null },
-    ]);
     const shock = (b, game, dir, dmg = 4, spd = 230) => { const c = center(b); game.projectiles.push(new Projectile({ team: 'enemy', x: c.x + dir * 24, y: b.floorY, vx: dir * spd, r: 12, dmg, kind: 'wave', weak: false, life: 3 })); };
+    const crescent = (b, g, dy = 0, spd = 270) => { const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + b.facing * 50, y: b.floorY - 26 + dy, vx: b.facing * spd, r: 14, dmg: 4, kind: 'crescent', weak: false, life: 2.6 })); sfx.beam && sfx.beam(); };
+    const WIND = (d, extra = {}) => ({ d, anim: 'atk', f0: 0, f1: 2, tele: 'red', track: true, lockAt: d * 0.6, pulse: true, ...extra });
+    // the sweep strike (frames 3-5): hitbox follows the crescent / sweep visuals (behind -60 px to 110 px ahead, up to 100 px high)
+    const STRIKE = (dmg = 4, extra = {}) => ({ d: 0.24, anim: 'atk', f0: 3, f1: 5.9, vx: 120, hit: { x0: -60, x1: 112, y0: 0, y1: 104, dmg, shake: 0.3 }, on: (b) => { b.tele = null; sfx.dash && sfx.dash(); }, ...extra });
+    const recov = (d) => ({ d: d * 0.85, anim: 'atk', f0: 6, f1: 7.9, rec: true });
+    const slash = (wind, hold, dmg) => [WIND(wind), ...(hold ? [{ d: hold, anim: 'atk', f0: 1.6, f1: 1.9, tele: null, track: false }, { d: 0.18, anim: 'atk', f0: 2, f1: 2.4, tele: 'red', pulse: true }] : []), STRIKE(dmg)];
     return {
-      swipe: () => [...claw(0.7, 0), recov(0.9)],
-      // 3-hit string: quick claw, DELAYED claw (feint hold), then a heavy overhead — each separated by a short opening
-      combo: () => [...claw(0.62, 0), recov(0.12, 12, 14), ...claw(0.55, 0.45), recov(0.2, 12, 14), ...slam2(0.62), recov(1.15, 12, 23, 'a2')],
-      grab: () => [
-        { d: 0.95, anim: 'a2', f0: 0, f1: 4, tele: 'gold', track: true, lockAt: 0.55, pulse: true },
-        { d: 0.28, anim: 'a2', f0: 5, f1: 10, vx: 420, hit: { x0: -6, x1: 60, y0: 0, y1: 60, dmg: 7, grab: true }, on: (b) => { b.tele = null; } },
-        recov(1.05, 11, 23, 'a2')],
-      leap: () => [
-        { d: 0.65, anim: 'jump', f0: 0, f1: 5, tele: 'red', track: true, lockAt: 0.45, pulse: true },
-        { d: 1, anim: 'jump', f0: 6, f1: 13, air: true, on: (b, g) => { const dx = center(g.player).x - center(b).x, T = 2 * 430 / 1250; b.tele = null; sfx.dash && sfx.dash(); b.act.s.air = { vy: -430, vx: Math.max(-330, Math.min(330, dx / T)) }; },
-          land: (b, g) => { const c = center(b); g.fx.shake(0.55); g.fx.burst(c.x, b.floorY, PAL.fire, 18, 220, 0.5, 3, 300); sfx.boom(); const p = g.player; if (p.alive && Math.abs(center(p).x - c.x) < 54 && p.y + p.h > b.floorY - 30) p.hurt(5, sgn(center(p).x - c.x), g); if (b.phase === 2) { shock(b, g, -1, 4, 200); shock(b, g, 1, 4, 200); } } },
-        recov(1.0, 14, 23, 'jump')],
-      doubleleap: () => [
-        { d: 0.5, anim: 'jump', f0: 0, f1: 5, tele: 'red', track: true, lockAt: 0.3, pulse: true },
-        { d: 1, anim: 'jump', f0: 6, f1: 13, air: true, on: (b, g) => { const dx = center(g.player).x - center(b).x, T = 2 * 430 / 1250; b.tele = null; b.act.s.air = { vy: -430, vx: Math.max(-330, Math.min(330, dx / T)) }; },
-          land: (b, g) => { g.fx.shake(0.45); sfx.boom(); const p = g.player, c = center(b); if (p.alive && Math.abs(center(p).x - c.x) < 54 && p.y + p.h > b.floorY - 30) p.hurt(5, sgn(center(p).x - c.x), g); shock(b, g, -1, 4, 210); shock(b, g, 1, 4, 210); } },
-        { d: 0.45, anim: 'jump', f0: 14, f1: 17, rec: true },
-        { d: 0.45, anim: 'jump', f0: 0, f1: 5, tele: 'red', track: true, lockAt: 0.3, pulse: true },
-        { d: 1, anim: 'jump', f0: 6, f1: 13, air: true, on: (b, g) => { const dx = center(g.player).x - center(b).x, T = 2 * 430 / 1250; b.tele = null; b.act.s.air = { vy: -430, vx: Math.max(-330, Math.min(330, dx / T)) }; },
-          land: (b, g) => { g.fx.shake(0.6); sfx.boom(); const p = g.player, c = center(b); if (p.alive && Math.abs(center(p).x - c.x) < 54 && p.y + p.h > b.floorY - 30) p.hurt(5, sgn(center(p).x - c.x), g); shock(b, g, -1, 4, 230); shock(b, g, 1, 4, 230); } },
-        recov(1.1, 14, 23, 'jump')],
-      quake: () => [
-        { d: 0.85, anim: 'shout', f0: 0, f1: 6, tele: 'red', track: true, lockAt: 0.5, pulse: true },
-        { d: 0.35, anim: 'shout', f0: 7, f1: 11, on: (b, g) => { b.tele = null; g.fx.shake(0.5); sfx.boom(); shock(b, g, -1, 4, 215); shock(b, g, 1, 4, 215); if (b.phase === 2) setTimeout(() => { if (b.alive && b.state === 'fight') { shock(b, g, -1, 4, 215); shock(b, g, 1, 4, 215); } }, 650); } },
-        recov(1.0, 12, 14, 'shout')],
-      breath: () => [
-        { d: 0.85, anim: 'a3', f0: 0, f1: 8, tele: 'red', track: true, lockAt: 0.55, pulse: true },
-        { d: 1.15, anim: 'a3', f0: 9, f1: 22, hit: { x0: 18, x1: 150, y0: 4, y1: 52, dmg: 3, multi: true, from: 0.08 }, on: (b) => { b.tele = null; sfx.beam && sfx.beam(); },
-          tick: (b, g, dt) => { const c = center(b); for (let i = 0; i < 3; i++) g.fx.spawn(c.x + b.facing * (26 + Math.random() * 20), b.y + b.h - 34 + (Math.random() - 0.5) * 12, b.facing * (160 + Math.random() * 120), (Math.random() - 0.5) * 70, 0.45, Math.random() < 0.5 ? PAL.fire : '#ffd24a', 3 + Math.random() * 2, 0, true); } },
-        recov(0.95, 23, 29, 'a3')],
-      string: () => [...claw(0.5, 0, 4), recov(0.1, 12, 14), ...claw(0.38, 0, 4), recov(0.1, 12, 14), ...claw(0.5, 0.5, 4), recov(0.2, 12, 14), ...slam2(0.55), recov(1.0, 12, 23, 'a2')],
+      slash: () => [...slash(0.7, 0), recov(0.9)],
+      // slash, then a FEINT: scythe is held back for 0.5 s with no tell, then a 0.18 s flash and the swing; then a heavy finisher
+      combo: () => [...slash(0.65, 0), { d: 0.1, anim: 'atk', f0: 6, f1: 6.5, rec: true }, ...slash(0.5, 0.5), { d: 0.12, anim: 'atk', f0: 6, f1: 6.5, rec: true },
+        WIND(0.65), STRIKE(6, { on: (b, g) => { b.tele = null; shock(b, g, b.facing, 4, 230); } }), recov(1.15)],
+      // seize: gold tell, short lunge, hooks you with the scythe (can't be blocked, only dodged)
+      reap: () => [
+        { d: 0.95, anim: 'atk', f0: 0, f1: 2, tele: 'gold', track: true, lockAt: 0.55, pulse: true },
+        { d: 0.3, anim: 'atk', f0: 3, f1: 5.9, vx: 400, hit: { x0: -6, x1: 70, y0: 0, y1: 80, dmg: 7, grab: true }, on: (b) => { b.tele = null; } },
+        recov(1.05)],
+      // dash-slash: crouches 0.6 s, then dashes across the floor with the sweep out in front, leaving a crescent behind
+      dash: () => [
+        WIND(0.65),
+        { d: 0.34, anim: 'atk', f0: 3, f1: 5.9, vx: 560, hit: { x0: -10, x1: 112, y0: 0, y1: 100, dmg: 5, multi: true, shake: 0.4 }, on: (b, g) => { b.tele = null; sfx.dash && sfx.dash(); },
+          tick: (b, g) => { const c = center(b); g.fx.spawn(c.x - b.facing * 20, b.floorY - 10 - Math.random() * 40, 0, -20, 0.35, PAL.fire, 3, 0, true); } },
+        recov(1.0)],
+      crescent: () => [
+        WIND(0.7),
+        { d: 0.22, anim: 'atk', f0: 3, f1: 4.5, on: (b, g) => { b.tele = null; crescent(b, g, 0, 270); if (b.phase === 2) crescent(b, g, -52, 270); } },
+        recov(0.95)],
+      twin: () => [
+        WIND(0.65),
+        { d: 0.22, anim: 'atk', f0: 3, f1: 4.5, on: (b, g) => { b.tele = null; crescent(b, g, 0, 290); } },
+        { d: 0.1, anim: 'atk', f0: 6, f1: 6.5, rec: true },
+        WIND(0.65),
+        { d: 0.22, anim: 'atk', f0: 3, f1: 4.5, on: (b, g) => { b.tele = null; crescent(b, g, -52, 290); crescent(b, g, 0, 200); } },
+        recov(1.0)],
+      string: () => [...slash(0.65, 0), { d: 0.08, anim: 'atk', f0: 6, f1: 6.5, rec: true }, ...slash(0.65, 0), { d: 0.1, anim: 'atk', f0: 6, f1: 6.5, rec: true }, ...slash(0.5, 0.45),
+        { d: 0.12, anim: 'atk', f0: 6, f1: 6.5, rec: true }, WIND(0.65),
+        { d: 0.34, anim: 'atk', f0: 3, f1: 5.9, vx: 520, hit: { x0: -10, x1: 112, y0: 0, y1: 100, dmg: 5, multi: true }, on: (b) => { b.tele = null; } }, recov(1.0)],
+      hellwave: () => [
+        { d: 0.85, anim: 'atk', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.5, pulse: true },
+        { d: 0.3, anim: 'atk', f0: 3, f1: 5, on: (b, g) => { b.tele = null; g.fx.shake(0.5); sfx.boom(); shock(b, g, -1, 4, 215); shock(b, g, 1, 4, 215); setTimeout(() => { if (b.alive && b.state === 'fight') { shock(b, g, -1, 4, 215); shock(b, g, 1, 4, 215); } }, 650); } },
+        recov(1.0)],
       rain: () => [
-        { d: 1.05, anim: 'shout', f0: 0, f1: 8, tele: 'red', on: (b, g) => { const A = b.bounds, n = 6, gap = Math.floor(Math.random() * n); b.markers = []; for (let i = 0; i < n; i++) if (i !== gap) b.markers.push({ x: A.x0 + 40 + (A.x1 - A.x0 - 80) * (i + 0.5) / n, t: 1 }); sfx.warn(); } },
-        { d: 0.4, anim: 'shout', f0: 9, f1: 12, on: (b, g) => { b.tele = null; for (const m of b.markers) g.projectiles.push(new Projectile({ team: 'enemy', x: m.x, y: b.floorY - 330, vy: 560, r: 7, dmg: 5, kind: 'rain', weak: false, life: 1.2 })); sfx.beam && sfx.beam(); } },
-        { d: 0.2, on: (b) => { b.markers = []; } }, recov(1.0, 13, 14, 'shout')],
+        { d: 1.05, anim: 'atk', f0: 0, f1: 2, tele: 'red', on: (b, g) => { const A = b.bounds, n = 6, gap = Math.floor(Math.random() * n); b.markers = []; for (let i = 0; i < n; i++) if (i !== gap) b.markers.push({ x: A.x0 + 40 + (A.x1 - A.x0 - 80) * (i + 0.5) / n, t: 1 }); sfx.warn(); } },
+        { d: 0.4, anim: 'atk', f0: 3, f1: 4, on: (b, g) => { b.tele = null; for (const m of b.markers) g.projectiles.push(new Projectile({ team: 'enemy', x: m.x, y: b.floorY - 330, vy: 560, r: 7, dmg: 5, kind: 'rain', weak: false, life: 1.2 })); sfx.beam && sfx.beam(); } },
+        { d: 0.2, on: (b) => { b.markers = []; } }, recov(1.0)],
     };
   }
 }

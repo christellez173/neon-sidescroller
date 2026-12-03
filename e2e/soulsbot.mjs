@@ -27,10 +27,10 @@ while (Date.now() - t0 < LIMIT) {
   const d = s.px - s.bx, ad = Math.abs(d), toward = d > 0 ? 'ArrowLeft' : 'ArrowRight', away = d > 0 ? 'ArrowRight' : 'ArrowLeft';
   const now = Date.now();
   // --- dodge: strike imminent (hit step starting) and we're in reach / ground waves & breath
-  const incoming = s.tele && s.rem !== null && s.rem < 0.17 && s.rem > 0.0 && ad < (s.act === 'leap' || s.act === 'doubleleap' ? 90 : 120) && now - lastDash > 350;
+  const incoming = s.tele && s.rem !== null && s.rem < 0.17 && s.rem > 0.0 && ad < (s.act === 'dash' || s.act === 'string' ? 150 : 125) && now - lastDash > 350;
   if (incoming) { await move(null); await k.down(d > 0 ? 'ArrowRight' : 'ArrowLeft'); await tap('KeyC', 40); await k.up(d > 0 ? 'ArrowRight' : 'ArrowLeft'); lastDash = now; continue; }
   // ground shockwaves / projectiles: hop them
-  const wave = await page.evaluate(() => NOX.scene.projectiles.some((p) => p.team === 'enemy' && (p.kind === 'wave' || p.kind === 'shock') && Math.abs(p.x - (NOX.scene.player.x)) < 70 && Math.abs(p.vx) > 0 && Math.sign(p.vx) !== Math.sign(NOX.scene.player.x - p.x) * -1 ? false : Math.abs(p.x - NOX.scene.player.x) < 70));
+  const wave = await page.evaluate(() => NOX.scene.projectiles.some((p) => p.team === 'enemy' && (p.kind === 'wave' || p.kind === 'shock' || p.kind === 'crescent') && Math.abs(p.x - (NOX.scene.player.x)) < 70 && Math.abs(p.vx) > 0 && Math.sign(p.vx) !== Math.sign(NOX.scene.player.x - p.x) * -1 ? false : Math.abs(p.x - NOX.scene.player.x) < 70));
   if (wave && s.pg) { await tap('KeyZ', 160); continue; }
   const punish = s.stag > 0 || s.rec || s.act === null;
   if (s.act && !s.rec && !s.stag) {   // boss mid-attack: keep distance, shoot
