@@ -54,3 +54,9 @@ Capacitor (Android wrapper), Pillow (atlas packing), Playwright (headless tests)
   License: Creative Commons Zero (CC0), per the pack's License.txt. Used: idle, run, jump, fall, attack 1-2, take hit, death. Dash = leaned run frames plus afterimages.
 
 The three class atlases (`assets/sprites/{halberd,samurai,knight}/`) are rebuilt from locally downloaded packs by `tools/pack-newclasses.py`; the raw packs are **not** redistributed.
+
+## Stage 2 — Slag Yard (v0.6.0)
+
+* **Industrial Night** parallax background by **ansimuz** (Luis Zuno). Packed from the OpenGameArt "Industrial Night - Parallax Background" set (layers only).
+  License: **CC0 / public domain** (per the pack's `license.txt`). Credit given here anyway. Used: the four seamless layers (sky, far buildings, mid buildings, foreground scaffolding), scaled 2x nearest-neighbour into `assets/bg/yard/`.
+* **Scrap Colossus** is an **original** boss sprite for this game (concept art posed and pixelised, then part-rigged for idle / walk / attacks / phase-2 open-core / death). No third-party character pack.

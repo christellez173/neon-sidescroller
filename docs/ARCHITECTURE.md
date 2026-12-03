@@ -1,6 +1,6 @@
 # NEON OVERDRIVE X — System Architecture
 
-Mega Man X7-inspired cyberpunk action-platformer for Android. This doc covers the runtime architecture, the player state machines, weapon switching, the elemental damage matrix, and the design of the enemy archetypes, 3 stages and 3 bosses. The vertical slice in this repo implements Stage 1 (Neon Foundry / Ignis Vulture); everything else here is specced so it plugs into the same systems.
+Mega Man X7-inspired cyberpunk action-platformer for Android. This doc covers the runtime architecture, the player state machines, weapon switching, the elemental damage matrix, and the design of the enemy archetypes, 3 stages and 3 bosses. The vertical slice in this repo implements Stage 1 (Neon Foundry / Ignis, the Thermal Reaper) and Stage 2 (Slag Yard / Scrap Colossus). Stage 3 (Cryo Vault) is still a teaser on the stage select.
 
 ## 1. Runtime overview
 
@@ -311,3 +311,9 @@ Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed 
 * **`comboMax` / `Player.comboDef(n)`:** all chain logic (lunge, chain window, grace, damage def, slash smear) uses `comboMax` instead of the literal 3. Class select preview cycles the same chain.
 * Per-class leveling needs no change (`save.levels[classId]`, `leveledStats`). Shooting still costs no stamina; dodges and melee do.
 * e2e: `e2e/newclasses.mjs` (class select, each new class run / dash / slash chain / shoot, stamina rules, webm). All e2e scripts accept `PORT` / `OUT` env vars.
+
+## 12. v0.6.0: Stage 2 — Slag Yard (`js/stages.js` `buildYard`, `js/soulsboss.js` `ScrapColossus`)
+* Stage catalogue: Neon Foundry (playable), **Slag Yard** (playable once `save.cleared.foundry` is set), Cryo Vault (teaser). `GameScene` is stage-aware (`opts.stage`, `spec.build()`, `spec.bossKind`, `spec.reward`). Dev URLs: `?play=1&stage=yard` and `?boss=1&stage=yard`.
+* Backdrop theme `yard` draws the Industrial Night atlas (`assets/bg/yard/`, packed by `tools/pack-yard.py`) with 4 parallax layers and a teal haze; tiles use a teal riveted walkway palette (`Level.theme`).
+* **Scrap Colossus** uses the shared souls-boss framework (intro, ≥0.5 s tells, gold grab/pull, poise/stagger/riposte, 2 s phase-2 transform, vanquish banner). Atlas `assets/sprites/bosses/colossus.*` is built by `tools/pack-colossus.py` from the original concept (pixelise + part-rig). Prefixes `sc_` / `sc2_` (open core). In phase 2, hits whose source overlaps the chest core box deal ×1.75 and show **CORE!**. Weak to THERMAL (Plasma). Reward is the Arc-Lightning Whip.
+* e2e: `e2e/soulsbot.mjs [class] [seconds] [--video] [stage]`.

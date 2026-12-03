@@ -44,7 +44,9 @@ export class StageSelectScene {
   }
   _choose() {
     const s = STAGES[this.sel];
+    const unlocked = !s.unlock || this.app.save.cleared[s.unlock];
     if (!s.playable) { this.toast = { text: `${s.name}: designed, not built in this vertical slice`, t: 2 }; sfx.clank(); return; }
+    if (!unlocked) { this.toast = { text: 'CLEAR NEON FOUNDRY TO UNLOCK', t: 2 }; sfx.clank(); return; }
     sfx.pickup(); this.app.startStage(s.id);
   }
   render(ctx, W) {
@@ -59,7 +61,7 @@ export class StageSelectScene {
     ctx.textAlign = 'center';
     ctx.font = 'bold 30px monospace'; ctx.fillStyle = PAL.magenta; ctx.fillText('NEON OVERDRIVE X', W / 2 + 2, 46);
     ctx.fillStyle = PAL.white; ctx.fillText('NEON OVERDRIVE X', W / 2, 44);
-    ctx.font = 'bold 10px monospace'; ctx.fillStyle = PAL.cyan; ctx.fillText('STAGE SELECT  //  VERTICAL SLICE BUILD', W / 2, 64);
+    ctx.font = 'bold 10px monospace'; ctx.fillStyle = PAL.cyan; ctx.fillText('STAGE SELECT  //  TWO STAGES LIVE', W / 2, 64);
     for (let i = 0; i < this.cards.length; i++) {
       const c = this.cards[i], s = c.s, sel = i === this.sel, cleared = !!save.cleared[s.id];
       if (sel) drawGlow(ctx, c.x + c.w / 2, c.y + c.h / 2, c.w * 0.8, s.color, 0.25 + 0.1 * Math.sin(t * 4));
@@ -71,11 +73,13 @@ export class StageSelectScene {
       // portrait
       const px = c.x + c.w / 2, py = c.y + 80;
       if (s.bossKind === 'ignis') { if (!drawSprite(ctx, 'bosses', 'ig_idle', (t * 5) | 0, px, py + 30, { scale: 0.8, tint: cleared ? '#3a4363' : null })) drawVulture(ctx, px - 23, py - 19, 1, t, cleared ? '#3a4363' : null, 'idle', 1, 1); }
+      else if (s.bossKind === 'colossus') { if (!drawSprite(ctx, 'colossus', 'sc_idle', (t * 6) | 0, px, py + 36, { scale: 0.55, tint: cleared ? '#3a4363' : null })) { drawGlow(ctx, px, py, 34, s.color, 0.35); } }
       else { drawGlow(ctx, px, py, 34, s.color, 0.35); ctx.fillStyle = PAL.slate2; ctx.beginPath(); ctx.arc(px, py, 22, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = s.color; ctx.font = 'bold 22px monospace'; ctx.fillText('?', px, py + 8); }
       ctx.font = 'bold 10px monospace'; ctx.fillStyle = s.color; ctx.fillText(s.boss, c.x + c.w / 2, c.y + 118);
       ctx.font = '8px monospace'; ctx.fillStyle = PAL.chrome; ctx.fillText(`${s.element}  //  WEAK: ${s.weakTo}`, c.x + c.w / 2, c.y + 132);
-      const status = cleared ? 'CLEARED ✓' : s.playable ? 'READY' : 'NOT IN SLICE';
-      ctx.fillStyle = cleared ? PAL.ok : s.playable ? PAL.cyan : PAL.chromeDark; ctx.font = 'bold 9px monospace'; ctx.fillText(status, c.x + c.w / 2, c.y + 152);
+      const unlocked = !s.unlock || save.cleared[s.unlock];
+      const status = cleared ? 'CLEARED ✓' : !s.playable ? 'NOT IN SLICE' : !unlocked ? 'LOCKED' : 'READY';
+      ctx.fillStyle = cleared ? PAL.ok : (s.playable && unlocked) ? PAL.cyan : PAL.chromeDark; ctx.font = 'bold 9px monospace'; ctx.fillText(status, c.x + c.w / 2, c.y + 152);
       if (cleared && save.bestTime[s.id]) { ctx.font = '7px monospace'; ctx.fillStyle = PAL.chromeDark; ctx.fillText(`BEST ${save.bestTime[s.id]}s`, c.x + c.w / 2, c.y + 162); }
     }
     // arsenal

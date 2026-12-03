@@ -175,7 +175,7 @@ export function drawBossIntro(ctx, g, W, t) {
     const sp = (1 - k) * 10 + 2, text = name.split('').join(String.fromCharCode(8202).repeat(Math.round(sp / 3)));
     ctx.shadowColor = '#ff5a10'; ctx.shadowBlur = 16 * k; ctx.fillStyle = '#f2e3c2'; ctx.fillText(text, W / 2, 292);
     ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(200,150,80,0.8)'; ctx.fillRect(W / 2 - 150 * k, 300, 300 * k, 1);
-    ctx.font = 'italic 11px Georgia, serif'; ctx.fillStyle = 'rgba(230,205,160,0.85)'; ctx.fillText('~ Stage 01 // Neon Foundry ~', W / 2, 316);
+    ctx.font = 'italic 11px Georgia, serif'; ctx.fillStyle = 'rgba(230,205,160,0.85)'; const st = g.spec || {}; const si = ['foundry','yard','vault'].indexOf(g.stageId); const n = String((si>=0?si:0)+1).padStart(2,'0'); ctx.fillText(`~ Stage ${n} // ${st.name||'Neon Foundry'} ~`, W / 2, 316);
     ctx.restore();
   }
 }

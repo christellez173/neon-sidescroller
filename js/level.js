@@ -14,8 +14,8 @@ export const TILE_EMPTY = 0, TILE_SOLID = 1, TILE_SPIKE = 2, TILE_BARRIER = 3, T
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 export class Level {
-  constructor(w, h) {
-    this.w = w; this.h = h;
+  constructor(w, h, theme = 'foundry') {
+    this.w = w; this.h = h; this.theme = theme;
     this.data = new Uint8Array(w * h);
     this.spawns = []; this.pickups = []; this.checkpoints = [];
     this.gateLocked = false; this.lockActive = false;
@@ -160,16 +160,20 @@ export class Level {
         if (tx % 4 === 0) { g.fillStyle = PAL.magentaDim; g.fillRect(x + 2, y + 10, 2, 2); }
       } else if (t === TILE_SOLID) {
         const open = (dx, dy) => { const n = this.get(tx + dx, ty + dy); return !(n === TILE_SOLID); };
-        g.fillStyle = (tx + ty) % 2 ? PAL.slate : '#181c2d'; g.fillRect(x, y, T, T);
-        g.fillStyle = PAL.slate2; g.fillRect(x + 2, y + 2, T - 4, 1); g.fillRect(x + 2, y + 2, 1, T - 4);
-        g.fillStyle = '#10131f'; g.fillRect(x + 2, y + T - 3, T - 4, 1); g.fillRect(x + T - 3, y + 2, 1, T - 4);
-        if (R() < 0.25) { g.fillStyle = PAL.chromeDark; g.fillRect(x + 4, y + 4, 2, 2); g.fillRect(x + T - 6, y + 4, 2, 2); g.fillRect(x + 4, y + T - 6, 2, 2); g.fillRect(x + T - 6, y + T - 6, 2, 2); }
-        if (R() < 0.06) { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#111' : '#d9a400'; g.fillRect(x + 4 + i * 4, y + 10, 4, 4); } }
-        if (R() < 0.05) { g.fillStyle = PAL.magentaDim; g.fillRect(x + 6, y + 6, T - 12, 2); }
-        if (open(0, -1)) { g.fillStyle = PAL.chrome; g.fillRect(x, y, T, 2); g.fillStyle = PAL.cyan; g.fillRect(x, y + 2, T, 1); g.fillStyle = 'rgba(25,240,255,0.25)'; g.fillRect(x, y + 3, T, 2); }
-        if (open(-1, 0)) { g.fillStyle = PAL.chromeDark; g.fillRect(x, y, 1, T); }
-        if (open(1, 0)) { g.fillStyle = PAL.chromeDark; g.fillRect(x + T - 1, y, 1, T); }
-        if (open(0, 1)) { g.fillStyle = PAL.magentaDim; g.fillRect(x, y + T - 1, T, 1); }
+        const yard = this.theme === 'yard';
+        g.fillStyle = yard ? ((tx + ty) % 2 ? '#143038' : '#0e2228') : ((tx + ty) % 2 ? PAL.slate : '#181c2d'); g.fillRect(x, y, T, T);
+        g.fillStyle = yard ? '#1c4a52' : PAL.slate2; g.fillRect(x + 2, y + 2, T - 4, 1); g.fillRect(x + 2, y + 2, 1, T - 4);
+        g.fillStyle = yard ? '#0a181c' : '#10131f'; g.fillRect(x + 2, y + T - 3, T - 4, 1); g.fillRect(x + T - 3, y + 2, 1, T - 4);
+        if (R() < 0.25) { g.fillStyle = yard ? '#6aa8a0' : PAL.chromeDark; g.fillRect(x + 4, y + 4, 2, 2); g.fillRect(x + T - 6, y + 4, 2, 2); g.fillRect(x + 4, y + T - 6, 2, 2); g.fillRect(x + T - 6, y + T - 6, 2, 2); }
+        if (R() < 0.06) { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#111' : (yard ? '#c87820' : '#d9a400'); g.fillRect(x + 4 + i * 4, y + 10, 4, 4); } }
+        if (R() < 0.05) { g.fillStyle = yard ? '#2a6a62' : PAL.magentaDim; g.fillRect(x + 6, y + 6, T - 12, 2); }
+        if (open(0, -1)) {
+          if (yard) { g.fillStyle = '#1a3c42'; g.fillRect(x, y, T, T); g.fillStyle = '#70c0b0'; g.fillRect(x, y, T, 3); g.fillStyle = '#46a090'; g.fillRect(x, y + 3, T, 1); g.fillStyle = '#0c2428'; for (let i = 8; i < T; i += 8) g.fillRect(x + i, y + 8, 2, 2); }
+          else { g.fillStyle = PAL.chrome; g.fillRect(x, y, T, 2); g.fillStyle = PAL.cyan; g.fillRect(x, y + 2, T, 1); g.fillStyle = 'rgba(25,240,255,0.25)'; g.fillRect(x, y + 3, T, 2); }
+        }
+        if (open(-1, 0)) { g.fillStyle = yard ? '#0a2428' : PAL.chromeDark; g.fillRect(x, y, 1, T); }
+        if (open(1, 0)) { g.fillStyle = yard ? '#0a2428' : PAL.chromeDark; g.fillRect(x + T - 1, y, 1, T); }
+        if (open(0, 1)) { g.fillStyle = yard ? '#1a6060' : PAL.magentaDim; g.fillRect(x, y + T - 1, T, 1); }
       } else if (t === TILE_SPIKE) {
         for (let i = 0; i < 3; i++) {
           const sx = x + i * 8;
@@ -334,8 +338,41 @@ export class Backdrop {
     }
   }
   /** camYMax = level.pxH - 360: the camera's resting height; vertical parallax is measured from it. */
+  _drawYard(ctx, cam, time, viewW, up) {
+    const Y = 'yard';
+    if (!atlasReady(Y)) {
+      const g = ctx.createLinearGradient(0, 0, 0, 360);
+      g.addColorStop(0, '#071018'); g.addColorStop(0.55, '#0c2028'); g.addColorStop(1, '#16343c');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, 360);
+      this._rain(ctx, time, viewW);
+      return;
+    }
+    const layer = (name, f, yAlign) => {
+      const a = anim(Y, name), img = atlasImg(Y), [sx, sy] = a.frames[0];
+      const tw = a.w, th = a.h;
+      const y = yAlign === 'bottom' ? 360 - th + 8 + up * f * 0.6 : Math.min(0, yAlign + up * f * 0.2);
+      const off = -(((cam.x * f) % tw) + tw) % tw;
+      for (let x = off; x < viewW; x += tw) ctx.drawImage(img, sx, sy, tw, th, Math.floor(x), Math.round(y), tw, th);
+    };
+    ctx.fillStyle = '#071014'; ctx.fillRect(0, 0, viewW, 360);
+    layer('bg', 0.04, -20);
+    layer('far', 0.12, 'bottom');
+    ctx.fillStyle = 'rgba(8, 24, 28, 0.22)'; ctx.fillRect(0, 0, viewW, 360);
+    layer('mid', 0.28, 'bottom');
+    layer('fg', 0.5, 'bottom');
+    // drifting industrial haze + sparse sparks instead of city traffic
+    ctx.fillStyle = 'rgba(20, 50, 55, 0.12)';
+    const fw = 640, fo = -((((cam.x * 0.4 + time * 10) % fw) + fw) % fw);
+    for (let x = fo; x < viewW; x += fw) ctx.fillRect(Math.floor(x), 220 + up * 0.3, fw, 80);
+    this._rain(ctx, time, viewW);
+    if (Math.floor(time * 8) % 7 === 0) {
+      ctx.fillStyle = '#ffb02b';
+      ctx.fillRect(((time * 40) % viewW), 80 + (time * 13 % 40), 2, 2);
+    }
+  }
   draw(ctx, cam, time, viewW, camYMax = 0) {
     const up = Math.max(0, camYMax - cam.y);   // px the camera has climbed above street level
+    if (this.theme === 'yard') return this._drawYard(ctx, cam, time, viewW, up);
     const C = this._buildCity();
     if (!C) return this._drawProcedural(ctx, cam, time, viewW, up);
     // sky + distant skyline (slowest)

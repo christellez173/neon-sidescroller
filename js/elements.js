@@ -17,6 +17,7 @@ export const MULT = {
   spider:   { neutral: 1.0, slash: 1.25, thermal: 2.0, emp: 0.75, cryo: 1.5 }, // burn strips its wall-grip
   mech:     { neutral: 0.5, slash: 1.0, thermal: 1.5,  emp: 2.0, cryo: 1.25 }, // armor halves blaster; EMP stuns
   ignis:    { neutral: 1.0, slash: 1.0, thermal: 0.0,  emp: 0.75, cryo: 2.5 }, // absorbs heat
+  colossus: { neutral: 1.0, slash: 1.0, thermal: 2.5,  emp: 1.25, cryo: 0.8 }, // slag golem, weak to Plasma
   volt:     { neutral: 1.0, slash: 1.0, thermal: 2.5,  emp: 0.0,  cryo: 0.75 },
   warden:   { neutral: 1.0, slash: 1.0, thermal: 0.75, emp: 2.5,  cryo: 0.0 },
 };

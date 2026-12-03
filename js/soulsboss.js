@@ -1,10 +1,10 @@
 /**
  * soulsboss.js — Souls-like boss framework + the two bosses built on it.
  *
- *  IGNIS (stage 1 boss)     Bruno Farias scythe-reaper sprites (3x), fire accents. Telegraphed/delayed/feinted scythe swings, a combo,
- *                           a grab, a dash-slash, crescent projectiles; at 50% HP it TRANSFORMS (new moves, +25% tempo, hellfire).
- *  JUGGERNAUT (mini-boss)   Kronovi Mecha-Stone Golem sprites. Piston punches, delayed smash, cannon arm, a grab and (phase 2)
- *                           an overcharge beam. Same poise / phase rules, lives inside the combat zone.
+ *  IGNIS (stage 1 boss)     Bruno Farias scythe-reaper sprites (3x), fire accents.
+ *  JUGGERNAUT (mini-boss)   Kronovi Mecha-Stone Golem sprites. Lives inside the combat zone.
+ *  SCRAP COLOSSUS (stage 2) Original junk-golem sprite. Slam, chain-sweep, magnet grab, car-throw, tread charge;
+ *                           phase 2 opens the furnace core as a weak point (flame breath, slag rain, double slam).
  *
  * Shared rules
  *  - A move is a list of timed STEPS (wind-up -> strike -> recovery). Wind-ups carry a red tell (gold = grab, can't be
@@ -47,6 +47,10 @@ export class SoulsBoss {
     const c = center(this);
     if (dmg0 <= 0) { game.fx.text(c.x, this.y - 6, 'ABSORBED', PAL.hot, 9); this.hp = Math.min(this.maxHp, this.hp + 2); return 'immune'; }
     let dmg = dmg0;
+    if (this.coreBonus) {
+      const k = this.coreBonus(info, game);
+      if (k > 1) { dmg = Math.round(dmg * k); game.fx.text(c.x, this.y - 10, 'CORE!', PAL.hot, 11, 0.9); game.fx.ring(c.x, c.y - 10, PAL.hot, 22); }
+    }
     const staggered = this.stagger > 0;
     if (staggered) {
       dmg = Math.round(dmg * 1.5);
@@ -131,7 +135,10 @@ export class SoulsBoss {
     const hp0 = p.hp, iframes0 = p.iframes;
     this.act.hitDone = true;
     p.hurt(h.dmg, f, game);
-    if (h.grab && p.hp < hp0) { p.vx = f * 260; p.vy = -230; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, PAL.white, 12, 200, 0.4, 2); sfx.boom(); }
+    if (h.grab && p.hp < hp0) {
+      if (h.pull) { p.vx = -f * 300; p.vy = -90; p.x += -f * 36; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, '#ffd24a', 14, 200, 0.45, 2); sfx.boom(); }
+      else { p.vx = f * 260; p.vy = -230; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, PAL.white, 12, 200, 0.4, 2); sfx.boom(); }
+    }
     else if (p.hp < hp0 && h.shake) game.fx.shake(h.shake);
     if (iframes0 <= 0 && p.hp >= hp0 && h.dmg > 0) { /* negated by dodge: nothing to add */ }
   }
@@ -396,3 +403,150 @@ export class Juggernaut extends SoulsBoss {
   }
 }
 Juggernaut.finishHook = () => {};
+
+
+// ====================================================================================== SCRAP COLOSSUS
+// Original pixel golem (concept art, part-rigged). Atlas 'colossus', prefixes sc_ / sc2_ (open core).
+const SC = { walk: 38, run: 88 };
+export class ScrapColossus extends SoulsBoss {
+  constructor(arena, floorY) {
+    super({ kind: 'colossus', name: 'SCRAP COLOSSUS', title: 'SLAG TITAN', pre: 'sc_', pre2: 'sc2_', w: 86, h: 148, scale: 1.7, hp: 800, poise: 120,
+      bounds: { x0: arena.x0, x1: arena.x1 }, floorY, x: arena.x1 - 280, xp: 80 });
+    this.phase2Name = 'FURNACE UNSEALED'; this.phase2Sub = 'The chest core is open. Strike it for bonus damage.';
+    this.walkSpeed = SC.walk; this.runSpeed = SC.run; this.hotTint = '#ff6a2b'; this.hotAlpha = 0.28;
+    this.deathTime = 4.2; this.fadeAt = 2.6; this.deathPulse = 1.2; this.arena = arena; this.idleFps = 6;
+    this.AT = 'colossus';
+  }
+  get speed() { return this.phase === 1 ? 1 : 1.18; }
+  // draw uses atlas 'bosses' by default — override to use the colossus atlas
+  auraColor() { return PAL.hot; }
+  staggerAnim() { return 'hurt'; }
+  staggerFrame(k) { return k < 0.4 ? 0 : (k < 0.75 ? 1 : 2); }
+  transAnim() { return 'transform'; } transFrame(t) { return Math.min(7, t * 5); }
+  deathAnim() { return 'death'; } deathFrame(t) { return Math.min(9, t * 5); }
+  finish(game) { game.fx.explosion(center(this).x, center(this).y, 3.2); game.fx.screenFlash('#ff6a2b', 0.7); game.onBossDefeated(this); }
+
+  coreBox() {
+    const s = this.scale, feet = this.y + this.h;
+    // master core is ~66 px above the feet, centred
+    return { x: this.x + this.w / 2 - 18, y: feet - 66 * s - 16, w: 36, h: 34 };
+  }
+  coreBonus(info) {
+    if (this.phase !== 2) return 1;
+    const s = info.source; if (!s) return 1;
+    const hb = (s.w != null) ? s : { x: s.x - 6, y: s.y - 6, w: 12, h: 12 };
+    return overlap(hb, this.coreBox()) ? 1.75 : 1;
+  }
+
+  _intro(dt, game) {
+    const t = this.t, c = center(this);
+    if (t < 1.4) { this.anim = 'idle'; this.frame = (t * 6) | 0; this.facing = -1; if (Math.random() < 0.5) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 40, (Math.random() - 0.5) * 20, -30, 0.5, PAL.hot, 2, 0, true); }
+    else if (t < 2.8) { this.anim = 'slam'; this.frame = Math.min(3, (t - 1.4) * 3); if (t > 2.0 && !this.roared) { this.roared = true; game.fx.shake(0.8); game.fx.ring(c.x, c.y, PAL.hot, 80); game.fx.burst(c.x, c.y, PAL.fire, 28, 280, 0.7, 3, 0, true); sfx.warn(); } }
+    else { this.anim = 'idle'; this.frame = (t * 6) | 0; }
+  }
+  update(dt, game) {
+    super.update(dt, game);
+    if (!this.alive || this.state === 'dying') return;
+    if (Math.random() < (this.phase === 2 ? 0.65 : 0.22)) {
+      const c = center(this);
+      game.fx.spawn(c.x + (Math.random() - 0.5) * 20, this.y + this.h * 0.42, (Math.random() - 0.5) * 16, -30 - Math.random() * 30, 0.45, Math.random() < 0.5 ? PAL.hot : PAL.fire, 2, 0, true);
+    }
+  }
+  draw(ctx, time) { this._drawColossus(ctx, time); }
+  _drawColossus(ctx, time) {
+    const ATL = 'colossus';
+    const c = center(this), feet = this.y + this.h;
+    for (const m of this.markers) {
+      ctx.strokeStyle = PAL.danger; ctx.globalAlpha = Math.floor(time * 16) % 2 ? 1 : 0.4; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(m.x, this.floorY - 2, 16, 5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.14; ctx.fillStyle = PAL.danger; ctx.fillRect(m.x - 8, this.floorY - 330, 16, 330); ctx.globalAlpha = 1;
+    }
+    if (!this.alive) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(c.x, this.floorY - 1, this.w * 0.75 * (this.onGround ? 1 : 0.7), 6, 0, 0, Math.PI * 2); ctx.fill();
+    const hot = this.phase === 2, dying = this.state === 'dying';
+    if (!dying) drawGlow(ctx, c.x, c.y, 70 + Math.sin(time * 6) * 8, this.auraColor(), hot ? 0.55 : 0.2);
+    if (this.stagger > 0) drawGlow(ctx, c.x, c.y, 58, '#ffd24a', 0.35 + 0.2 * Math.sin(time * 24));
+    if (this.tele) drawGlow(ctx, c.x, c.y, 50, this.tele === 'gold' ? '#ffd24a' : PAL.danger, 0.28 + 0.2 * Math.sin(time * 30));
+    let name = this.pr + this.anim; if (!anim(ATL, name)) name = this.pr + 'idle';
+    const flip = this.facing < 0;
+    { const A = anim(ATL, name); if (A && A.loop) this.frame = ((this.frame | 0) % A.frames.length + A.frames.length) % A.frames.length; }
+    const alpha = dying ? Math.max(0, 1 - Math.max(0, this.dyingT - this.fadeAt) / 1.4) : 1;
+    const opts = { flip, scale: this.scale, alpha };
+    const ok = drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, opts);
+    if (!ok) { ctx.fillStyle = this.flash > 0 ? '#fff' : '#543'; ctx.fillRect(this.x, this.y, this.w, this.h); return; }
+    if (this.flash > 0) { ctx.globalAlpha = 0.4; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff' }); ctx.globalAlpha = 1; }
+    if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.45 + 0.35 * Math.sin(time * 28) }); ctx.globalCompositeOperation = 'source-over'; }
+    else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.hotTint, alpha: this.hotAlpha + 0.12 * Math.sin(time * 8) }); ctx.globalCompositeOperation = 'source-over'; }
+    if (hot && !dying) {
+      const b = this.coreBox();
+      ctx.strokeStyle = PAL.hot; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(time * 8); ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+    }
+    if (this.tele && this.act) { ctx.fillStyle = this.tele === 'gold' ? '#ffd24a' : PAL.danger; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; if (Math.floor(time * 14) % 2) ctx.fillText(this.tele === 'gold' ? '!!' : '!', c.x, this.y - 8); }
+  }
+
+  pool() {
+    const m = [
+      { name: 'slam', w: 3, r: [20, 110] }, { name: 'sweep', w: 2.5, r: [30, 140] },
+      { name: 'grab', w: 2, r: [20, 90] }, { name: 'throw', w: 2, r: [140, 420] },
+      { name: 'charge', w: 2, r: [130, 400] },
+    ];
+    if (this.phase === 2) m.push({ name: 'breath', w: 2.5, r: [40, 280] }, { name: 'rain', w: 1.6, r: [0, 420] }, { name: 'double', w: 3, r: [20, 120] });
+    return m;
+  }
+  moves() {
+    const shock = (b, g, dir, dmg = 4, spd = 220) => { const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + dir * 28, y: b.floorY, vx: dir * spd, r: 13, dmg, kind: 'wave', weak: false, life: 2.8 })); };
+    const car = (b, g) => { const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + b.facing * 40, y: b.y + 20, vx: b.facing * 260, vy: -80, grav: 520, r: 16, dmg: 5, kind: 'car', weak: false, life: 2.4 })); sfx.beam && sfx.beam(); };
+    const slag = (b, g, x) => { g.projectiles.push(new Projectile({ team: 'enemy', x, y: b.y - 40, vx: 0, vy: 220, grav: 280, r: 8, dmg: 4, kind: 'slag', weak: false, life: 2.2 })); };
+    const rec = (anim, d, f0, f1) => ({ d, anim, f0, f1, rec: true });
+    return {
+      slam: () => [
+        { d: 0.75, anim: 'slam', f0: 0, f1: 3, tele: 'red', track: true, lockAt: 0.5, pulse: true },
+        { d: 0.28, anim: 'slam', f0: 4, f1: 5.5, hit: { x0: -20, x1: 90, y0: 0, y1: 90, dmg: 5, shake: 0.55 }, on: (b, g) => { b.tele = null; g.fx.shake(0.5); sfx.boom(); shock(b, g, b.facing, 4, 240); shock(b, g, -b.facing, 3, 200); } },
+        rec('slam', 0.95, 6, 7.9),
+      ],
+      sweep: () => [
+        { d: 0.7, anim: 'sweep', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.45, pulse: true },
+        { d: 0.36, anim: 'sweep', f0: 3, f1: 5.9, vx: 80, hit: { x0: -30, x1: 130, y0: 0, y1: 80, dmg: 5, multi: true, shake: 0.3 }, on: (b) => { b.tele = null; sfx.dash && sfx.dash(); } },
+        rec('sweep', 0.9, 6, 7.9),
+      ],
+      grab: () => [
+        { d: 0.85, anim: 'grab', f0: 0, f1: 2, tele: 'gold', track: true, lockAt: 0.55, pulse: true },
+        { d: 0.4, anim: 'grab', f0: 3, f1: 5.5, vx: 140, hit: { x0: -8, x1: 110, y0: 0, y1: 90, dmg: 6, grab: true, pull: true }, on: (b) => { b.tele = null; } },
+        rec('grab', 1.05, 6, 7.9),
+      ],
+      throw: () => [
+        { d: 0.7, anim: 'throw', f0: 0, f1: 2.5, tele: 'red', track: true, lockAt: 0.45, pulse: true },
+        { d: 0.3, anim: 'throw', f0: 3, f1: 5, on: (b, g) => { b.tele = null; car(b, g); sfx.dash && sfx.dash(); } },
+        rec('throw', 0.95, 6, 7.9),
+      ],
+      charge: () => [
+        { d: 0.7, anim: 'charge', f0: 0, f1: 1.2, tele: 'red', track: true, lockAt: 0.45, pulse: true },
+        { d: 0.42, anim: 'charge', f0: 2, f1: 4.8, vx: 420, hit: { x0: -10, x1: 80, y0: 0, y1: 100, dmg: 6, multi: true, shake: 0.4 }, on: (b, g) => { b.tele = null; g.fx.shake(0.35); sfx.dash && sfx.dash(); } },
+        rec('charge', 1.05, 4, 5.9),
+      ],
+      breath: () => [
+        { d: 0.8, anim: 'breath', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.5, pulse: true },
+        { d: 0.7, anim: 'breath', f0: 2, f1: 4.8, hit: { x0: 10, x1: 200, y0: 20, y1: 110, dmg: 4 }, on: (b, g) => { b.tele = null; b._bt = 0; g.fx.shake(0.4); sfx.beam && sfx.beam(); },
+          tick: (b, g, dt) => { b._bt = (b._bt || 0) + dt; if (b._bt < 0.09) return; b._bt = 0; const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + b.facing * 36, y: c.y + (Math.random() - 0.4) * 24, vx: b.facing * (300 + Math.random() * 60), vy: (Math.random() - 0.5) * 36, r: 8, dmg: 2, kind: 'flame', weak: false, life: 0.65 })); } },
+        rec('breath', 1.05, 5, 7.9),
+      ],
+      rain: () => [
+        { d: 0.75, anim: 'rain', f0: 0, f1: 2, tele: 'red', pulse: true, on: (b, g) => {
+          b.markers = [];
+          const A = b.bounds;
+          for (let i = 0; i < 6; i++) b.markers.push({ x: A.x0 + 30 + Math.random() * (A.x1 - A.x0 - 60), t: 0 });
+        } },
+        { d: 0.85, anim: 'rain', f0: 2, f1: 4, on: (b, g) => { b.tele = null; for (const m of b.markers) slag(b, g, m.x); b.markers = []; sfx.boom(); } },
+        rec('rain', 0.95, 4, 5.9),
+      ],
+      double: () => [
+        { d: 0.6, anim: 'slam', f0: 0, f1: 3, tele: 'red', track: true, lockAt: 0.4, pulse: true },
+        { d: 0.24, anim: 'slam', f0: 4, f1: 5.5, hit: { x0: -16, x1: 86, y0: 0, y1: 90, dmg: 5, shake: 0.4 }, on: (b, g) => { b.tele = null; shock(b, g, b.facing, 4, 250); } },
+        { d: 0.55, anim: 'slam', f0: 0, f1: 3, tele: 'red', pulse: true },
+        { d: 0.28, anim: 'slam', f0: 4, f1: 5.5, hit: { x0: -24, x1: 100, y0: 0, y1: 100, dmg: 6, shake: 0.6 }, on: (b, g) => { b.tele = null; g.fx.shake(0.55); sfx.boom(); shock(b, g, -1, 4, 260); shock(b, g, 1, 4, 260); } },
+        rec('slam', 1.1, 6, 7.9),
+      ],
+    };
+  }
+}

@@ -111,9 +111,21 @@ export class Projectile {
       ctx.strokeStyle = PAL.fire; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(-this.r * 0.5, 0, this.r * 1.05, -1.15, 1.15); ctx.stroke();
       ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-this.r * 0.5, 0, this.r * 1.05, -1.05, 1.05); ctx.stroke();
       ctx.restore();
-    } else if (this.kind === 'rain') {
+    } else if (this.kind === 'rain' || this.kind === 'slag') {
       drawGlow(ctx, this.x, this.y, 12, PAL.hot, 0.8);
-      ctx.fillStyle = PAL.fire; ctx.fillRect(this.x - 3, this.y - 10, 6, 14);
+      ctx.fillStyle = this.kind === 'slag' ? '#ff6a2b' : PAL.fire; ctx.fillRect(this.x - 3, this.y - 10, 6, 14);
+      if (this.kind === 'slag') { ctx.fillStyle = '#ffe14a'; ctx.fillRect(this.x - 1, this.y - 6, 2, 6); }
+    } else if (this.kind === 'car') {
+      drawGlow(ctx, this.x, this.y, 22, PAL.hot, 0.35);
+      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(a);
+      ctx.fillStyle = '#2a3038'; ctx.fillRect(-14, -7, 28, 14);
+      ctx.fillStyle = '#1a1e24'; ctx.fillRect(-12, 4, 6, 5); ctx.fillRect(6, 4, 6, 5);
+      ctx.fillStyle = PAL.fire; ctx.fillRect(8, -4, 5, 3);
+      ctx.restore();
+    } else if (this.kind === 'flame') {
+      drawGlow(ctx, this.x, this.y, this.r * 1.6, PAL.hot, 0.85);
+      ctx.fillStyle = PAL.fire; ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 0.45, 0, Math.PI * 2); ctx.fill();
     }
   }
 }

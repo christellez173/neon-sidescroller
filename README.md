@@ -15,6 +15,14 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Weapon Acquired** sequence unlocks the **Plasma Launcher** (burn DoT, melts armored barriers) on the HUD wheel. It's saved to localStorage and shown on the stage select (3 stages)
 * Hit-stop, trauma screen shake, haptics, dash afterimages, death/retry from checkpoints, pause, and a procedural neon art style
 
+
+## v0.6.0: Stage 2 — Slag Yard and Scrap Colossus
+* **Stage 2, SLAG YARD**, unlocks after you clear Neon Foundry (Stage 1 stays playable). Leveling carries over per class.
+* **Setting:** ansimuz *Industrial Night* moonlit factory yard (4-layer parallax) with teal metal walkways, the same Mega Man X highway structure as Stage 1 (quiet opening, then enemies one type at a time, a locked combat zone, then the boss).
+* **Boss: Scrap Colossus**, an original junk-golem sprite. Souls-like rules: letterbox intro, readable wind-ups, poise/stagger/riposte, and a phase-2 transformation at 50% HP that **opens the furnace core as a weak point** (bonus damage if you hit the chest). Moves: overhead slam + shockwave, chain-swing sweep, magnet grab (gold tell, pulls you in), thrown car, tread charge; phase 2 adds furnace flame breath, molten slag rain and a double slam.
+* Reward: the **Arc-Lightning Whip** (EMP). The Colossus is weak to THERMAL, so the Plasma Launcher from Stage 1 is the right tool.
+* APK: GitHub Releases on the `v0.6.0` tag.
+
 ## v0.2.0: classes, stamina, luck
 * **Dark-Souls style CLASS SELECT** (first launch + CLASS button on stage select, saved): **Vagabond** (agile duelist), **Striker** (gunslinger bruiser) and **Naked** (fists, lowest stats, LUCK 10), plus locked `???` slots. Roster is data-driven (`js/classes.js`), see `docs/ARCHITECTURE.md` section 8.
 * **Real sprites** (pixramen's Vagabond, OcO's Striker; see `CREDITS.md`).
@@ -52,7 +60,7 @@ python3 -m http.server 8080        # or: npx serve .
 * Desktop: open http://localhost:8080
 * Phone on the same Wi-Fi: open `http://<your-PC-LAN-IP>:8080` in Chrome and rotate to landscape. Tap once to go fullscreen.
 
-URL flags: `?play=1` skips stage select, `?boss=1` starts at the boss checkpoint, `?fps` shows an FPS counter.
+URL flags: `?play=1` skips stage select (add `&stage=yard` or `?play=2` for Stage 2), `?boss=1` starts at that stage's boss checkpoint, `?fps` shows an FPS counter.
 
 ### Controls
 | Action | Touch | Keyboard |

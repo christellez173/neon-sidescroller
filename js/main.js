@@ -27,8 +27,9 @@ class App {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.input.releaseAll(); if (this.scene && this.scene.sub === 'play') { this.scene.sub = 'paused'; this.input.mode = 'menu'; } } this.last = performance.now(); });
     this.resize();
     const params = new URLSearchParams(location.search);
-    if (params.has('boss')) this.startStage('foundry', { startAtBoss: true });
-    else if (params.has('play')) this.startStage('foundry');
+    const stageParam = params.get('stage') || (params.get('play') === '2' || params.get('boss') === '2' ? 'yard' : 'foundry');
+    if (params.has('boss')) this.startStage(stageParam, { startAtBoss: true });
+    else if (params.has('play')) this.startStage(stageParam);
     else if (!this.save.classId) this.toClassSelect(false);   // first launch: pick a class
     else this.toStageSelect();
     this.acc = 0; this.last = performance.now(); this.fps = 60; this.showFps = params.has('fps');
@@ -56,7 +57,7 @@ class App {
   setScene(s) { this.scene = s; s.enter && s.enter(); }
   toClassSelect(canBack = true) { this.setScene(new ClassSelectScene(this, canBack)); }
   toStageSelect() { this.setScene(new StageSelectScene(this)); }
-  startStage(id, opts) { this.setScene(new GameScene(this, opts)); }
+  startStage(id, opts = {}) { this.setScene(new GameScene(this, { ...opts, stage: id })); }
 
   frame(now) {
     let dt = (now - this.last) / 1000; this.last = now;
@@ -83,4 +84,6 @@ loadBeamVfx();
 loadAtlas('enemies', 'assets/sprites/enemies/enemies.json');
 loadAtlas('city', 'assets/bg/city/city.json');
 loadAtlas('bosses', 'assets/sprites/bosses/bosses.json');
+loadAtlas('colossus', 'assets/sprites/bosses/colossus.json');
+loadAtlas('yard', 'assets/bg/yard/yard.json');
 window.NOX = new App();

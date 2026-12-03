@@ -7,12 +7,12 @@ import { PAL, TOUCH, FEEL } from './config.js';
 import { WEAPONS } from './elements.js';
 import { FX } from './fx.js';
 import { Backdrop } from './level.js';
-import { buildFoundry } from './stages.js';
+import { STAGES, buildFoundry } from './stages.js';
 import { Player, drawPlayerPose } from './player.js';
 import { makeEnemy } from './enemies.js';
 import { LEVEL } from './leveling.js';
 import { drawSprite, frameIdx } from './esprites.js';
-import { Ignis } from './soulsboss.js';
+import { Ignis, ScrapColossus } from './soulsboss.js';
 import { drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
 import { overlap, center, findLockTarget } from './combat.js';
@@ -24,8 +24,11 @@ import { sfx } from './audio.js';
 export class GameScene {
   constructor(app, opts = {}) {
     this.app = app; this.input = app.input; this.save = app.save;
-    this.fx = new FX(); this.backdrop = new Backdrop('foundry');
-    this.level = buildFoundry();
+    const id = opts.stage || 'foundry';
+    this.stageId = id;
+    this.spec = STAGES.find((s) => s.id === id) || STAGES[0];
+    this.fx = new FX(); this.backdrop = new Backdrop(this.spec.theme || 'foundry');
+    this.level = this.spec.build ? this.spec.build() : buildFoundry();
     this.collected = new Set();
     this.player = new Player(this.level.spawn.x, this.level.spawn.y, this.save);
     this.checkpoint = 0; this.time = 0; this.sub = 'play'; this.subT = 0;
@@ -36,7 +39,8 @@ export class GameScene {
     this._buildActors();
     if (opts.startAtBoss) { this.checkpoint = this.level.checkpoints.findIndex((c) => c.boss); const cp = this.level.checkpoints[this.checkpoint]; this.player.respawn(cp.x, cp.y); }
     this.cam.x = this._camTarget(); this.cam.y = this._camTargetY();
-    this.banner('STAGE 01 // NEON FOUNDRY', 'Find 4 cyber-modules. Defeat Ignis Vulture.', PAL.cyan);
+    const n = String(STAGES.indexOf(this.spec) + 1).padStart(2, '0');
+    this.banner(`STAGE ${n} // ${this.spec.name}`, this.spec.blurb || this.spec.boss, this.spec.color || PAL.cyan);
   }
   enter() { this.input.mode = 'game'; }
   get inputLocked() { return this.sub !== 'play' || (this.boss && this.boss.state === 'dying'); }
@@ -200,7 +204,7 @@ export class GameScene {
         z.wave++;
         if (z.wave >= z.waves.length) {
           z.state = 'done'; this.level.lockActive = false; this.miniBoss = null;
-          this.banner('ZONE CLEAR', 'The road to the foundry is open.', PAL.ok, 2); sfx.pickup(); continue;
+          this.banner('ZONE CLEAR', this.stageId === 'yard' ? 'The yard is open. The Colossus waits.' : 'The road to the foundry is open.', PAL.ok, 2); sfx.pickup(); continue;
         }
         this.zoneEnemies = z.waves[z.wave].map(makeEnemy);
         for (const e of this.zoneEnemies) { this.enemies.push(e); const c = center(e); this.fx.ring(c.x, c.y, PAL.magenta, 30); this.fx.burst(c.x, c.y, PAL.magenta, 10, 120, 0.4, 2); if (e.boss) { this.miniBoss = e; this.banner('WARNING', e.name + ' INBOUND', PAL.danger, 2); this.fx.shake(0.5); } }
@@ -235,7 +239,8 @@ export class GameScene {
   _startBoss() {
     const A = this.level.arena;
     this.level.gateLocked = true; this.sub = 'bossIntro'; this.subT = 0;
-    this.boss = new Ignis(A, A.floorY);
+    const Boss = this.spec.bossKind === 'colossus' ? ScrapColossus : Ignis;
+    this.boss = new Boss(A, A.floorY);
     this.player.vx = 0; this.player.charging = false; this.player.charge = 0; this.player.action = 'NONE';
     for (const e of this.enemies) e.alive = false;
     sfx.warn(); setTimeout(() => sfx.warn(), 300); setTimeout(() => sfx.warn(), 600);
@@ -243,11 +248,11 @@ export class GameScene {
   }
 
   onBossDefeated(boss) {
-    const reward = WEAPONS.find((w) => w.id === 'plasma');
+    const reward = WEAPONS.find((w) => w.id === (this.spec.reward || 'plasma')) || WEAPONS[1];
     const firstClear = !this.save.unlocked.includes(reward.id);
     if (firstClear) this.save.unlocked.push(reward.id);
-    this.save.cleared.foundry = true;
-    const prev = this.save.bestTime.foundry; if (!prev || this.runTime < prev) this.save.bestTime.foundry = Math.round(this.runTime);
+    this.save.cleared[this.stageId] = true;
+    const prev = this.save.bestTime[this.stageId]; if (!prev || this.runTime < prev) this.save.bestTime[this.stageId] = Math.round(this.runTime);
     writeSave(this.save);
     if (!this.player.unlocked.includes(reward.id)) this.player.unlocked.push(reward.id);
     this.reward = reward;

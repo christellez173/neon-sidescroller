@@ -1,14 +1,14 @@
 /**
  * stages.js — stage catalogue + the playable stage builder.
- * Only NEON FOUNDRY (Ignis Vulture) is built; the other two entries drive the stage-select screen and are
- * specced in docs/ARCHITECTURE.md.
+ * Stage 1 NEON FOUNDRY (Ignis) and Stage 2 SLAG YARD (Scrap Colossus) are playable.
+ * Stage 3 CRYO VAULT is still a teaser on the stage-select screen.
  */
 import { Level, TILE_SOLID, TILE_SPIKE, TILE_BARRIER, TILE_GATE, TILE_LOCK, TILE_CRUMBLE } from './level.js';
 import { TILE as T } from './config.js';
 
 export const STAGES = [
-  { id: 'foundry', name: 'NEON FOUNDRY', boss: 'IGNIS VULTURE', bossKind: 'ignis', element: 'THERMAL', weakTo: 'CRYO', reward: 'plasma', color: '#ff6a2b', playable: true },
-  { id: 'spire', name: 'VOLT SPIRE', boss: 'VOLT MANTIS', bossKind: 'volt', element: 'EMP', weakTo: 'THERMAL', reward: 'arc', color: '#ffe14a', playable: false },
+  { id: 'foundry', name: 'NEON FOUNDRY', boss: 'IGNIS, THE THERMAL REAPER', bossKind: 'ignis', element: 'THERMAL', weakTo: 'CRYO', reward: 'plasma', color: '#ff6a2b', playable: true, theme: 'foundry', blurb: 'Find 4 cyber-modules. Defeat Ignis.' },
+  { id: 'yard', name: 'SLAG YARD', boss: 'SCRAP COLOSSUS', bossKind: 'colossus', element: 'SLAG', weakTo: 'THERMAL', reward: 'arc', color: '#ff8a2b', playable: true, unlock: 'foundry', theme: 'yard', blurb: 'Cross the moonlit factory. The Colossus waits.' },
   { id: 'vault', name: 'CRYO VAULT', boss: 'ZERO-G WARDEN', bossKind: 'warden', element: 'CRYO', weakTo: 'EMP', reward: 'cryo', color: '#9fe8ff', playable: false },
 ];
 
@@ -156,3 +156,140 @@ export function buildFoundry() {
   L.buildArt();
   return L;
 }
+
+
+export const YARD_W = 458, YARD_H = 23, YG = 21;
+
+/**
+ * Slag Yard: same length as the Foundry (458 x 23), a moonlit factory yard.
+ *   A  0-95    quiet yard — crates, pipe gap, crumbling catwalk, dash pit, silo wall-kick. No enemies.
+ *   B  95-150  hover drones
+ *   C  150-210 riot-shield enforcers, then a pair with a drone
+ *   D  210-280 silo climb: turrets, then spiders, then drones
+ *   E  280-355 heavy mech + mixes; optional hard catwalk
+ *   F  355-400 combat zone (waves, Juggernaut mini-boss)
+ *   G  400-420 pre-boss corridor
+ *   H  421-457 Scrap Colossus arena
+ */
+export function buildYard() {
+  const L = new Level(YARD_W, YARD_H, 'yard');
+  const r = (x0, y0, x1, y1, v = TILE_SOLID) => L.rect(x0, y0, x1, y1, v);
+  const fl = (x0, x1) => r(x0, YG, x1, YG + 1);
+  const t = (n) => n * T;
+  const G = YG;
+  r(0, 0, 1, G + 1);
+
+  // A: quiet factory yard
+  fl(0, 24);
+  r(4, 18, 8, 18); r(4, 19, 5, 20, TILE_BARRIER);          // thermal alcove under a gantry
+  r(16, 20, 18, 20);                                       // crate hop
+  // 25-28 pipe gap
+  fl(29, 42);
+  r(32, 19, 36, 20);                                       // stacked crates / loader
+  r(43, G, 52, G, TILE_CRUMBLE);                           // crumbling catwalk
+  fl(53, 64);
+  // 65-71 dash pit, Rapid Capacitor over it
+  fl(72, 95);
+  r(78, 10, 79, 18);                                       // silo pipe
+  r(82, 13, 86, G - 1);                                    // silo chimney (wall-kick)
+  r(87, 13, 92, 13);                                       // broken silo deck
+  r(93, G, 95, G, TILE_CRUMBLE);
+
+  // B: drones
+  fl(96, 150);
+  r(112, 17, 118, 17);
+  r(126, 19, 128, 20);
+  r(140, 16, 146, 16);
+
+  // C: enforcers
+  fl(150, 210);
+  r(176, 19, 177, 20);
+  r(180, 17, 185, 17);
+  r(188, 14, 192, 14); r(188, 13, 189, 13, TILE_SPIKE);
+
+  // D: silo climb
+  fl(210, 280);
+  r(214, 18, 218, 18); r(221, 15, 225, 15); r(228, 12, 232, 12); r(235, 9, 240, 9);
+  r(242, 6, 259, 6);
+  r(230, 3, 233, 3);                                       // secret ledge
+  r(262, 7, 263, G - 1);
+  r(258, 7, 259, 18);
+  r(250, 7, 251, 10);
+  r(268, 14, 269, G - 1); r(274, 14, 275, G - 1); r(270, G - 1, 273, G - 1, TILE_SPIKE);
+
+  // E: street + hard catwalk
+  fl(280, 355);
+  r(284, 5, 285, 17);
+  r(286, 5, 296, 5); r(301, 5, 310, 5); r(316, 5, 325, 5); r(331, 5, 344, 5);
+  r(297, 5, 300, 5, TILE_SPIKE); r(311, 5, 315, 5, TILE_SPIKE); r(326, 5, 330, 5, TILE_SPIKE);
+  r(340, 1, 344, 1);
+  r(322, 6, 323, 17);
+  r(334, 13, 338, 13);
+  r(348, 19, 350, 20);
+
+  // F: combat zone
+  fl(355, 420);
+  r(361, 0, 361, G - 1, TILE_LOCK); r(399, 0, 399, G - 1, TILE_LOCK);
+  r(368, 18, 371, 18); r(389, 18, 392, 18);
+
+  // gate + arena
+  r(421, 0, 421, G - 1, TILE_GATE);
+  fl(421, 455);
+  r(456, 0, 457, G + 1);
+
+  L.spawn = { x: t(12), y: t(G) - 38 };
+  const cp = (x, trig, extra = {}) => ({ x: t(x), y: t(G) - 38, trigger: t(trig), ...extra });
+  L.checkpoints = [{ x: t(12), y: t(G) - 38 }, cp(104, 102), cp(266, 265), cp(354, 352), cp(417, 415, { boss: true })];
+  L.arena = { x0: t(422), x1: t(456), trigger: t(424), floorY: t(G) };
+  const en = (x, x0, x1) => ({ type: 'enforcer', x: t(x), y: t(G), patrol: [t(x0), t(x1)] });
+  const dr = (x, y, x0, x1) => ({ type: 'drone', x: t(x), y: t(y), patrol: [t(x0), t(x1)] });
+  const tu = (x, y, o = {}) => ({ type: 'turret', x: t(x), y: t(y), ...o });
+  const sp = (x, y, o = {}) => ({ type: 'spider', x: t(x), y: t(y), ...o, patrol: o.patrol && o.patrol.map(t), range: o.range && o.range.map(t) });
+  const me = (x, x0, x1, o = {}) => ({ type: 'mech', x: t(x), y: t(G), patrol: [t(x0), t(x1)], ...o });
+  L.spawns = [
+    dr(112, 15, 106, 120), dr(130, 13, 124, 140), dr(140, 9, 134, 148),
+    en(160, 152, 172), en(186, 178, 198), en(198, 190, 204), dr(183, 12, 176, 196),
+    tu(216, 18), sp(234, G, { patrol: [226, 254] }), tu(238, 9),
+    dr(244, 2.5, 238, 260), dr(256, 3, 248, 261), sp(262, 13, { surface: 'wall', side: 1, range: [8, 20] }),
+    me(302, 294, 316), sp(322, 12, { surface: 'wall', side: 1, range: [7, 17] }), sp(324, 12, { surface: 'wall', side: -1, range: [9, 17] }),
+    en(316, 311, 330), sp(336, 14, { surface: 'ceil', patrol: [334, 338] }), dr(342, 13, 330, 354), tu(350, G),
+    tu(305, 5), sp(318, 5, { patrol: [316, 325] }), dr(320, 1.5, 312, 334), tu(342, 2, { ceil: true }), en(336, 332, 344),
+  ];
+  L.locks = [{
+    x0: t(362), x1: t(399), trigger: t(364),
+    waves: [
+      [sp(372, G, { patrol: [363, 397] }), sp(388, G, { patrol: [363, 397] }), dr(380, 16, 366, 395)],
+      [en(370, 363, 397), en(392, 363, 397), tu(369.5, 18), tu(390.5, 18)],
+      [me(390, 363, 397, { boss: true })],
+    ],
+  }];
+  L.items = [
+    { key: 'y-rapid', type: 'upgrade', id: 'rapid', x: t(68), y: t(18.2) },
+    { key: 'y-spread', type: 'upgrade', id: 'spread', x: t(191), y: t(12.5) },
+    { key: 'y-pierce', type: 'upgrade', id: 'pierce', x: t(272), y: t(12) },
+    { key: 'y-overcharge', type: 'upgrade', id: 'overcharge', x: t(343), y: t(3.6) },
+    { key: 'y-capsule', type: 'capsule', x: t(6), y: t(20.4) },
+    { key: 'y-capsule2', type: 'capsule', x: t(334), y: t(4.4) },
+    { key: 'y-capsule3', type: 'capsule', x: t(410), y: t(20.4) },
+    { key: 'y-cache1', type: 'cache', x: t(78.5), y: t(9.2) },
+    { key: 'y-cache2', type: 'cache', x: t(231.5), y: t(2.2) },
+    { key: 'y-cache3', type: 'cache', x: t(338), y: t(3.6) },
+  ];
+  L.signs = [
+    { x: t(14), y: t(14), text: 'SLAG YARD  //  KEEP TO THE WALKWAYS', color: '#7ec8bc' },
+    { x: t(6), y: t(16.4), text: 'FURNACE CORE  //  WEAK TO THERMAL', color: '#ff8a2b' },
+    { x: t(46), y: t(16), text: 'CATWALK UNSTABLE - KEEP MOVING', color: '#ffb02b' },
+    { x: t(60), y: t(16), text: 'DASH + JUMP = LONG JUMP' },
+    { x: t(76), y: t(16), text: 'WALL-KICK THE SILO' },
+    { x: t(106), y: t(13), text: 'TAP SHOOT  //  HOLD TO CHARGE' },
+    { x: t(155), y: t(15), text: 'SHIELDS BLOCK SHOTS: BREAK WITH SABER' },
+    { x: t(281), y: t(15), text: 'HARD ROUTE  ^  (WALL-KICK UP)', color: '#ffb02b' },
+    { x: t(358), y: t(15), text: '!! COMBAT ZONE !!', color: '#ff3355' },
+    { x: t(414), y: t(15), text: '!! COLOSSUS SIGNAL !!', color: '#ff3355' },
+  ];
+  L.buildArt();
+  return L;
+}
+
+STAGES[0].build = buildFoundry;
+STAGES[1].build = buildYard;
