@@ -82,4 +82,5 @@ for (const c of new Set(CLASSES.map((k) => k.sprite))) loadSprite(c);
 loadBeamVfx();
 loadAtlas('enemies', 'assets/sprites/enemies/enemies.json');
 loadAtlas('city', 'assets/bg/city/city.json');
+loadAtlas('bosses', 'assets/sprites/bosses/bosses.json');
 window.NOX = new App();

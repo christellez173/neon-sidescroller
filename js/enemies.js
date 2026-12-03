@@ -20,6 +20,7 @@ import { drawGlow } from './fx.js';
 import { sfx } from './audio.js';
 import { Pickup } from './pickups.js';
 import { atlasReady, drawSprite, frameIdx, animDur } from './esprites.js';
+import { Juggernaut } from './soulsboss.js';
 
 const EA = 'enemies';
 const FLASH = '#ffffff';
@@ -411,7 +412,10 @@ export function makeEnemy(s) {
     case 'drone': return new HoverDroneSniper(s.x, s.y, s.patrol);
     case 'turret': return new SentryTurret(s.x, s.y, s);
     case 'spider': return new CyberSpider(s.x, s.y, s);
-    case 'mech': return new HeavyMech(s.x, s.y, s);
+    case 'mech': return s.boss ? new Juggernaut(s.x, s.y, s) : new HeavyMech(s.x, s.y, s);
   }
   throw new Error('unknown enemy ' + s.type);
 }
+
+// the souls-like Juggernaut mini-boss (soulsboss.js) drops XP / luck loot through the shared Enemy.die
+Juggernaut.finishHook = (b, game) => Enemy.prototype.die.call(b, game);

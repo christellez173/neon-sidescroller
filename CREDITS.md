@@ -32,5 +32,14 @@ The raw packs are **not** redistributed in this repository; `tools/pack-vagabond
 
 Only the frames used are included, re-packed into `assets/sprites/enemies/enemies.*` and `assets/bg/city/city.*`. The raw packs are **not** redistributed; `tools/pack-city.py` rebuilds both atlases from local copies.
 
+## Bosses (v0.4.0)
+
+* **Ignis** uses the **FREE 2D Sideview Boss Creature** by **Engvee**. https://engvee.itch.io/free-2d-sideview-boss-creature
+  License (per the itch.io page): free, commercial and non-commercial use, quantity not limited. 3D model by Maksim Bugrimov (https://www.artstation.com/maxbugor). Used: Idle, Walk, Run, Attack 1-3, Jump, Shout, Hit, Death, Appear (x192 sheets, downscaled 0.75, ember-tinted at runtime).
+* **Juggernaut MK-II** uses **Boss: Mecha-Stone Golem [FREE]** by **Kronovi-**. https://darkpixel-kronovi.itch.io/mecha-golem-free
+  License (per the itch.io page): free; commercial and non-commercial use, editing allowed, credit appreciated; reselling/redistributing the pack is prohibited. Used: all body animations, plus a red recolour for phase 2.
+
+Only the frames used are included (`assets/sprites/bosses/`); `tools/pack-bosses.py` rebuilds the atlas from local copies of the packs.
+
 ## Tools
 Capacitor (Android wrapper), Pillow (atlas packing), Playwright (headless tests).

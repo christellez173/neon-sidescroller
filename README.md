@@ -34,6 +34,11 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Living city backdrop:** Warped City parallax skyline (3 layers), flickering neon billboards/monitors, **3 lanes of flying traffic** (police cruisers with light bars, cars, trucks, with headlight and engine glows), fog band and rain.
 * **Leveling:** enemies drop XP shards that home to you; XP caches give +30. Each class levels to **LV 10** independently (`need = 40 + 25*(lv-1)`), gaining HP, damage, stamina, stamina regen and luck per class growth. Progress persists across deaths and runs. A LEVEL UP card shows the gains; the HUD shows LV + XP bar.
 
+## v0.4.0: Souls-like bosses
+* **IGNIS, THE THERMAL REAPER** (stage boss) and **JUGGERNAUT MK-II** (combat-zone mini-boss) were rebuilt on a new framework (`js/soulsboss.js`) with real sprite animation: Engvee's boss creature (Ignis) and Kronovi's Mecha-Stone Golem (Juggernaut). See `CREDITS.md`.
+* **Souls rules:** wind-ups with red tells (gold `!!` = grab, only dodgeable), delayed/feinted swings, 3-4 hit strings, a grab, a leap, a quake roar, punishable recoveries. A **poise meter** under the boss bar: chain hits to **STAGGER** it, then **RIPOSTE** for x1.5 damage. At 50% HP the boss **transforms** (invulnerable roar, ember aura, +25% tempo, new moves: Flame Breath, 4-hit string, double leap, ember rain / overcharge beam, barrage).
+* Dark-letterbox intro: the boss rises and roars and its name is carved across the screen, bottom HP bar, **GREAT FOE VANQUISHED** on death (slow-mo collapse). Weapon unlock (Plasma Launcher) persistence is unchanged.
+
 ## Run it
 Any static file server works. ES modules need http://, not file://.
 
@@ -67,7 +72,8 @@ js/player.js       MOVE + ACTION state machines, weapons, hero renderer
 js/combat.js       projectiles, lock-on, damage resolution
 js/elements.js     elemental multiplier table, weapon + upgrade catalogue
 js/enemies.js      Enemy base, RiotShieldEnforcer, HoverDroneSniper
-js/boss.js         IgnisVulture (phases, telegraphs) + renderer
+js/soulsboss.js    Souls-like boss framework: Ignis + Juggernaut (steps, poise, phases, death)
+js/boss.js         legacy procedural vulture art (stage-select fallback only)
 js/level.js        tile grid, AABB physics, pre-rendered tiles, parallax backdrop
 js/stages.js       stage catalogue + Neon Foundry layout
 js/pickups.js      upgrade modules, health

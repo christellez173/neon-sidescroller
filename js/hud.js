@@ -6,7 +6,6 @@ import { PAL } from './config.js';
 import { WEAPONS, UPGRADES } from './elements.js';
 import { center } from './combat.js';
 import { drawGlow } from './fx.js';
-import { drawVulture } from './boss.js';
 import { drawPlayerPose } from './player.js';
 import { LEVEL } from './leveling.js';
 
@@ -75,21 +74,23 @@ export function drawHUD(ctx, g, W) {
     ux += 31;
   }
   ctx.globalAlpha = 1;
-  // --- boss bar: wide Souls-style bar along the bottom with the boss's name above it
-  const b = g.boss;
-  if (b && (g.bossShown || g.sub === 'bossIntro')) {
-    const bw = Math.min(460, W - 150), bx = (W - bw) / 2, by = 330;
-    ctx.textAlign = 'left'; ctx.font = 'bold 11px monospace'; ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillText(b.name || 'BOSS', bx + 1, by - 6);
-    ctx.fillStyle = '#e9e2cf'; ctx.fillText(b.name || 'BOSS', bx, by - 7);
-    soulsBar(ctx, bx, by, bw, 9, g.bossBarFill * b.maxHp, (g.bossTrail ?? g.bossBarFill) * b.maxHp, b.maxHp, '#a0301c', '#ee6a45');
+  // --- boss bar: wide Souls-style bar along the bottom, name above, poise sliver below
+  const b = g.boss, mb = g.miniBoss;
+  const sb = b && (g.bossShown || g.sub === 'bossIntro') ? b : (mb && mb.alive && !b && mb.maxHp ? mb : null);
+  if (sb && !(sb === b && b.state === 'intro' && g.sub !== 'bossIntro' && false)) {
+    const main = sb === b, bw = Math.min(main ? 480 : 360, W - 150), bx = (W - bw) / 2, by = main ? 326 : 330, fill = main ? g.bossBarFill : sb.hp / sb.maxHp;
+    const trail = main ? (g.bossTrail ?? fill) : fill;
+    if (g.sub !== 'bossIntro') { ctx.textAlign = 'left'; ctx.font = (main ? 'bold 12px' : 'bold 10px') + ' monospace'; ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillText(sb.name || 'BOSS', bx + 1, by - 6);
+    ctx.fillStyle = '#e9e2cf'; ctx.fillText(sb.name || 'BOSS', bx, by - 7); }
+    if (sb.phase === 2) { ctx.textAlign = 'right'; ctx.fillStyle = '#ff6a2b'; ctx.font = 'bold 9px monospace'; ctx.fillText('PHASE II', bx + bw, by - 7); ctx.textAlign = 'left'; }
+    soulsBar(ctx, bx, by, bw, main ? 11 : 8, fill * sb.maxHp, trail * sb.maxHp, sb.maxHp, '#a0301c', '#ee6a45');
+    if (sb.poiseMax) {   // poise sliver: drains toward a stagger, flashes gold while staggered
+      const pf = sb.stagger > 0 ? 0 : Math.max(0, sb.poise / sb.poiseMax), py = by + (main ? 14 : 11);
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx, py, bw * 0.45, 3);
+      ctx.fillStyle = sb.stagger > 0 ? (Math.floor(g.runTime * 14) % 2 ? '#fff2b0' : '#ffd24a') : '#c9a23a'; ctx.fillRect(bx, py, bw * 0.45 * (sb.stagger > 0 ? 1 : pf), 3);
+    }
   }
-  // mini-boss bar (combat zone): compact bar above the boss-bar slot
-  const mb = g.miniBoss;
-  if (mb && mb.alive && !b) {
-    const bw = Math.min(300, W - 200), bx = (W - bw) / 2, by = 334;
-    ctx.textAlign = 'left'; ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#e9e2cf'; ctx.fillText(mb.name, bx, by - 6);
-    soulsBar(ctx, bx, by, bw, 6, mb.hp, mb.hp, mb.maxHp, '#a0301c', '#ee6a45');
-  }
+  if (g.boss && g.boss.state === 'dying') drawVanquished(ctx, g.boss, W);
   if (g.wheelOpen) drawWheel(ctx, g, W);
 }
 
@@ -160,38 +161,36 @@ export function drawBanner(ctx, g, W) {
   ctx.globalAlpha = 1;
 }
 
-/** X7-style boss intro: WARNING strobe, then diagonal split card with portrait + name. */
+/** Souls-style boss intro: dark letterbox, the boss rises and roars, then its NAME is carved across the lower third. */
 export function drawBossIntro(ctx, g, W, t) {
   const boss = g.boss;
-  if (t < 1.1) {
-    const on = Math.floor(t * 6) % 2 === 0;
-    ctx.fillStyle = 'rgba(255,0,40,0.15)'; ctx.fillRect(0, 0, W, 360);
-    ctx.fillStyle = 'rgba(7,7,15,0.85)'; ctx.fillRect(0, 150, W, 60);
-    for (let x = -40 + (t * 200) % 40; x < W; x += 40) { ctx.fillStyle = PAL.danger; ctx.beginPath(); ctx.moveTo(x, 150); ctx.lineTo(x + 20, 150); ctx.lineTo(x + 10, 158); ctx.lineTo(x - 10, 158); ctx.fill(); ctx.beginPath(); ctx.moveTo(x, 210); ctx.lineTo(x + 20, 210); ctx.lineTo(x + 30, 202); ctx.lineTo(x + 10, 202); ctx.fill(); }
-    if (on) { ctx.fillStyle = PAL.danger; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.fillText('WARNING', W / 2, 192); }
-    return;
+  const bars = Math.min(1, t / 0.6) * (t > 3.9 ? Math.max(0, 1 - (t - 3.9) / 0.4) : 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, W, 34 * bars); ctx.fillRect(0, 360 - 34 * bars, W, 34 * bars);
+  ctx.fillStyle = `rgba(10,0,0,${0.35 * bars})`; ctx.fillRect(0, 0, W, 360);
+  const k = Math.max(0, Math.min(1, (t - 2.0) / 0.9)), out = t > 3.9 ? Math.max(0, 1 - (t - 3.9) / 0.4) : 1;
+  if (k > 0) {
+    ctx.save(); ctx.globalAlpha = k * out; ctx.textAlign = 'center';
+    const name = boss.name, size = 22;
+    ctx.font = `bold ${size}px Georgia, "Times New Roman", serif`;
+    const sp = (1 - k) * 10 + 2, text = name.split('').join(String.fromCharCode(8202).repeat(Math.round(sp / 3)));
+    ctx.shadowColor = '#ff5a10'; ctx.shadowBlur = 16 * k; ctx.fillStyle = '#f2e3c2'; ctx.fillText(text, W / 2, 292);
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(200,150,80,0.8)'; ctx.fillRect(W / 2 - 150 * k, 300, 300 * k, 1);
+    ctx.font = 'italic 11px Georgia, serif'; ctx.fillStyle = 'rgba(230,205,160,0.85)'; ctx.fillText('~ Stage 01 // Neon Foundry ~', W / 2, 316);
+    ctx.restore();
   }
-  const k = Math.min(1, (t - 1.1) / 0.35), ease = 1 - Math.pow(1 - k, 3);
-  const out = t > 3.2 ? Math.min(1, (t - 3.2) / 0.3) : 0;
-  ctx.globalAlpha = 1 - out;
-  // top magenta slab from left, bottom slate slab from right (diagonal edges)
-  ctx.fillStyle = 'rgba(7,7,15,0.55)'; ctx.fillRect(0, 0, W, 360);
-  const off = (1 - ease) * W;
-  ctx.fillStyle = PAL.magenta; ctx.beginPath(); ctx.moveTo(-off, 70); ctx.lineTo(W * 0.85 - off, 70); ctx.lineTo(W * 0.78 - off, 150); ctx.lineTo(-off, 150); ctx.fill();
-  ctx.fillStyle = PAL.slate2; ctx.beginPath(); ctx.moveTo(W * 0.22 + off, 160); ctx.lineTo(W + off, 160); ctx.lineTo(W + off, 250); ctx.lineTo(W * 0.15 + off, 250); ctx.fill();
-  ctx.fillStyle = PAL.cyan; ctx.fillRect(W * 0.2 + off, 250, W * 0.8, 3);
-  // portrait
-  drawGlow(ctx, W * 0.25, 175, 90, PAL.hot, 0.7 * ease);
-  drawVulture(ctx, W * 0.25 - 23 * 3 - off * 0.5, 175 - 19 * 3, 1, t, null, 'emberTele', 1, 3);
-  // text
-  ctx.textAlign = 'left';
-  ctx.fillStyle = PAL.bg0; ctx.font = 'bold 30px monospace'; ctx.fillText(boss.name, W * 0.06 - off + 2, 122);
-  ctx.fillStyle = PAL.white; ctx.fillText(boss.name, W * 0.06 - off, 120);
-  ctx.fillStyle = PAL.cyan; ctx.font = 'bold 14px monospace'; ctx.fillText('// ' + boss.title, W * 0.45 + off, 196);
-  ctx.fillStyle = PAL.chrome; ctx.font = '10px monospace';
-  ctx.fillText('ELEMENT: THERMAL     WEAKNESS: CRYO', W * 0.45 + off, 216);
-  ctx.fillText('STAGE 01 // NEON FOUNDRY', W * 0.45 + off, 232);
-  ctx.globalAlpha = 1;
+}
+
+/** "GREAT FOE VANQUISHED" death banner (drawn over the HUD while the boss collapses). */
+export function drawVanquished(ctx, boss, W) {
+  const t = boss.dyingT - 1.5; if (t <= 0) return;
+  const k = Math.min(1, t / 1.2), out = boss.dyingT > 4.6 ? Math.max(0, 1 - (boss.dyingT - 4.6) / 0.7) : 1;
+  ctx.save(); ctx.globalAlpha = k * out;
+  const band = ctx.createLinearGradient(0, 150, 0, 230); band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, 'rgba(0,0,0,0.78)'); band.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = band; ctx.fillRect(0, 140, W, 100);
+  ctx.textAlign = 'center'; ctx.font = 'bold 30px Georgia, "Times New Roman", serif';
+  const s = 'GREAT FOE VANQUISHED', sp = String.fromCharCode(8202).repeat(Math.round((1 - k) * 6) + 1);
+  ctx.shadowColor = '#d8a53a'; ctx.shadowBlur = 20 * k; ctx.fillStyle = '#e8c872'; ctx.fillText(s.split('').join(sp), W / 2, 200);
+  ctx.restore();
 }
 
 /** "WEAPON ACQUIRED" sequence (X-series get-weapon screen). */

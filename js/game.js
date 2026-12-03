@@ -12,7 +12,8 @@ import { Player, drawPlayerPose } from './player.js';
 import { makeEnemy } from './enemies.js';
 import { LEVEL } from './leveling.js';
 import { drawSprite, frameIdx } from './esprites.js';
-import { IgnisVulture, drawVulture } from './boss.js';
+import { Ignis } from './soulsboss.js';
+import { drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
 import { overlap, center, findLockTarget } from './combat.js';
 import { spawnImpact, drawVfxAnims } from './beamvfx.js';
@@ -67,8 +68,8 @@ export class GameScene {
 
     if (this.sub === 'play') { if (this._updateWheel(dt)) return; this.runTime += dt; }
     if (this.sub === 'bossIntro') {
-      this.bossBarFill = Math.min(1, Math.max(0, (this.subT - 1.4) / 1.6));
-      if (this.subT > 3.5) { this.sub = 'play'; this.subT = 0; this.boss.begin(); this.bossShown = true; this.bossBarFill = 1; }
+      this.bossBarFill = Math.min(1, Math.max(0, (this.subT - 2.6) / 1.5));
+      if (this.subT > 4.3) { this.sub = 'play'; this.subT = 0; this.boss.begin(); this.bossShown = true; this.bossBarFill = 1; }
     }
     if (this.sub === 'weaponGet') {
       if (this.subT > 2.6 && (this.taps.length || this.input.pressed.jump || this.keys.includes('confirm'))) this.app.toStageSelect();
@@ -234,7 +235,7 @@ export class GameScene {
   _startBoss() {
     const A = this.level.arena;
     this.level.gateLocked = true; this.sub = 'bossIntro'; this.subT = 0;
-    this.boss = new IgnisVulture(A, A.floorY);
+    this.boss = new Ignis(A, A.floorY);
     this.player.vx = 0; this.player.charging = false; this.player.charge = 0; this.player.action = 'NONE';
     for (const e of this.enemies) e.alive = false;
     sfx.warn(); setTimeout(() => sfx.warn(), 300); setTimeout(() => sfx.warn(), 600);

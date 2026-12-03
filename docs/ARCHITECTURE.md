@@ -267,3 +267,34 @@ Checkpoints sit at tiles 13, 104, 262, 354 and 417 (`boss:true`). New tiles: `TI
 
 ### 9.5 Backdrop (`level.js` `Backdrop`)
 Cached strips from the Warped City atlas `assets/bg/city/city.{png,json}`: skyline (x1.5), far (x1.6 with haze), near (x1.15), at increasing parallax. Animated neon billboards/monitors flicker. 12 flying vehicles in 3 depth lanes (size/speed/alpha by depth), with headlight and engine glows and a police light bar. Fog band and rain on top. `draw(ctx, cam, time, viewW, camYMax)` keeps the parallax stable under vertical camera movement.
+
+## 10. v0.4.0: souls-like bosses (`js/soulsboss.js`)
+
+Replaces the old flying `IgnisVulture` FSM (kept in `boss.js` only as a procedural fallback icon). Sprites: `assets/sprites/bosses/bosses.{png,json}` (built by `tools/pack-bosses.py`): `ig_*` (Ignis, Engvee boss creature, 0.75x downscale) and `gm_*`/`gr_*` (Juggernaut, Kronovi golem; `gr_` = red recolour for phase 2).
+
+### 10.1 Framework
+`SoulsBoss` runs a **move = list of timed steps** `{d, anim, f0, f1, tele, track, lockAt, vx, air, hit, on, tick, land, rec}`. Frame = lerp(f0, f1, t/d). `tele` ('red' | 'gold' | 'beamline') draws the tell (glow + `!`), `track` makes the boss face the player until `lockAt`, `hit` is a melee rect relative to the boss feet that goes through `player.hurt()` (so perfect dodge, luck and last stand apply), `rec` marks the recovery (punish) window, `air` is a ballistic leap with a `land` callback. Tempo (`speed`) scales durations: 1.0 phase 1, 1.25 phase 2.
+Brain: pick a move (distance-weighted, never the same move 3x, not the last one), walk/run until the move's range is met (or give up after 1.6 s), run it, idle 0.5-0.8 s (0.3-0.6 s in phase 2).
+**Poise:** `poiseMax` (Ignis 90, Juggernaut 55). Damage chips poise (x0.5 while mid-attack, x1.2 for sword). At 0: `stagger` 2.3 s (attack cancelled, 'hit'/'block' pose, +50% damage, RIPOSTE text), then poise refills and stagger is suppressed for 5 s. Poise regenerates 14/s after 3 s without a hit.
+**Phase 2** at 50% HP: `transform` state (invulnerable, clears enemy projectiles, 2 s roar, banner), `pr` prefix swaps to the recoloured sprites for the golem, ember overlay for Ignis.
+**Death:** `dying` (slow-mo, collapse anim, embers). Ignis shows **GREAT FOE VANQUISHED** (HUD `drawVanquished`) then calls `game.onBossDefeated` (weapon unlock/persistence unchanged); the Juggernaut calls `Enemy.die` (XP shards, drops) via `Juggernaut.finishHook`.
+Contract with the game: `alive, hp, maxHp, name, title, poise, poiseMax, stagger, phase, state, begin(), takeHit(), update(), draw()` (+ `boss:true` for the zone mini-boss bar). The HUD draws the name, HP bar (with damage trail), PHASE II tag and a gold poise sliver.
+
+### 10.2 IGNIS, THE THERMAL REAPER (520 HP, THERMAL immune, weak to CRYO x2.5)
+| Move | Phase | Tell | Notes |
+|---|---|---|---|
+| Swipe | 1+ | rears up 0.7 s (red) | single claw, 4 dmg, long recovery |
+| Combo | 1+ | red | claw, **delayed claw** (holds 0.45 s: bait), heavy overhead (6 dmg) |
+| Seize (grab) | 1+ | **gold** 0.95 s | 7 dmg + throw; dash it |
+| Leap | 1+ | crouch 0.65 s | lands on you, 5 dmg; phase 2 adds 2 ground shockwaves |
+| Quake Roar | 1+ | red 0.85 s | ground waves both ways (jump); phase 2: second pair |
+| Flame Breath | 2 | red 0.85 s | 1.15 s cone, 3 dmg/tick |
+| Four-hit String | 2 | red | quick, quick, delayed, overhead |
+| Double Leap | 2 | red | two leaps with shockwaves |
+| Ember Rain | 2 | floor markers 1 s | pillars drop, one gap is safe |
+
+### 10.3 JUGGERNAUT MK-II (150 HP, poise 55, lives in the F combat zone)
+Punch (0.75 s tell) / Smash (punch, delayed punch, overhead slam + shockwaves) / Cannon Arm (aimed shells; 2-3 round string) / Seize (gold, 7 dmg). Phase 2 (red-lined): Overcharge Beam (red floor line 1.1 s, then a beam at shin height, jump it) and 4-shell Barrage.
+
+### 10.4 Fairness
+Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed dashes (perfect dodges) beats Vagabond in ~30 s and gets Naked to the last 10-40 HP of the boss; e2e/`soulsbot.mjs` measures this with real damage.
