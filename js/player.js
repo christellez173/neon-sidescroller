@@ -224,32 +224,35 @@ export class Player {
     const slashing = this.action.startsWith('SLASH') || this.action === A.AIR_SLASH;
     if (slashing) {
       this.slashT += dt * this.st.saberSpeed;      // class swing speed scales animation + hit windows together
-      const def = this.action === A.AIR_SLASH ? SWORD.air : SWORD.combo[this.combo - 1];
+      const def = this.action === A.AIR_SLASH ? SWORD.air : this.comboDef(this.combo);
       const [a0, a1] = def.active;
       const dw = this.st.deflectWindow || 0;
       if (this.slashT >= a0 - dw && this.slashT <= a1 + dw) this._deflect(game);
       if (this.slashT >= a0 && this.slashT <= a1) this._swordHits(def, game);
-      if (this.action === A.SLASH_3 && this.slashT < 0.1 && this.onGround) this.vx = this.facing * def.lunge;
+      if (this.action !== A.AIR_SLASH && this.combo === this.comboMax && this.slashT < 0.1 && this.onGround) this.vx = this.facing * def.lunge;
       // chain: a press during the last 50% of a slash queues the next hit
-      const canChain = this.action !== A.AIR_SLASH && this.combo < 3 && this.slashT > def.time * 0.5;
+      const canChain = this.action !== A.AIR_SLASH && this.combo < this.comboMax && this.slashT > def.time * 0.5;
       if (canChain && input.buffered('sword', PHYS.swordBuffer) && this.onGround && this.canSpend(game)) { input.consume('sword'); this._startSlash(this.combo + 1); return; }
       if (this.slashT >= def.time) {
         if (this.action === A.AIR_SLASH && !this.onGround && input.buffered('sword', PHYS.swordBuffer) && this.canSpend(game)) { input.consume('sword'); this._startAir(); return; }
-        this.action = A.NONE; this.comboGrace = this.combo < 3 ? SWORD.comboWindow : 0;
+        this.action = A.NONE; this.comboGrace = this.combo < this.comboMax ? SWORD.comboWindow : 0;
       }
       return;
     }
     if (input.buffered('sword', PHYS.swordBuffer) && this.canSpend(game)) {
       input.consume('sword'); this.charging = false; this.charge = 0;
-      if (this.onGround) this._startSlash(this.comboGrace > 0 && this.combo < 3 ? this.combo + 1 : 1);
+      if (this.onGround) this._startSlash(this.comboGrace > 0 && this.combo < this.comboMax ? this.combo + 1 : 1);
       else this._startAir();
     }
   }
+  get comboMax() { return this.st.comboMax || 3; }
+  /** Hit data for chain step n; a shortened chain ends on the heavy finisher. */
+  comboDef(n) { return SWORD.combo[(n >= this.comboMax ? 3 : n) - 1]; }
   _startSlash(n) { this.spend(STAMINA.attack); this.combo = n; this.action = A['SLASH_' + n]; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
   _startAir() { this.spend(STAMINA.attack); this.airSeg = this.animT - this.lastAirAt < 0.6 ? (this.airSeg + 1) % 3 : 0; this.lastAirAt = this.animT; this.combo = 0; this.action = A.AIR_SLASH; this.slashT = 0; this.slashHit.clear(); sfx.slash(); }
   swordBox() {
     if (this.action === A.AIR_SLASH) { const r = SWORD.air.radius * (0.7 + 0.3 * this.st.reach), c = center(this); return { x: c.x - r, y: c.y - r, w: r * 2, h: r * 2 }; }
-    const d = SWORD.combo[this.combo - 1]; const yc = this.y + this.h / 2, reach = d.reach * this.st.reach;
+    const d = this.comboDef(this.combo); const yc = this.y + this.h / 2, reach = d.reach * this.st.reach;
     return { x: this.facing > 0 ? this.x + this.w - 4 : this.x + 4 - reach, y: yc - d.h / 2 - 2, w: reach, h: d.h };
   }
   /** Deflect weak enemy projectiles with the (class-padded) saber box. Runs over a class-widened window. */
@@ -444,7 +447,7 @@ export class Player {
 
   // ---------------------------------------------------------- render
   pose(tint = null) {
-    const air = this.action === A.AIR_SLASH, def = air ? SWORD.air : (this.combo ? SWORD.combo[this.combo - 1] : null);
+    const air = this.action === A.AIR_SLASH, def = air ? SWORD.air : (this.combo ? this.comboDef(this.combo) : null);
     return {
       x: this.x + this.w / 2, y: this.y + this.h, facing: this.facing, state: this.state, t: this.animT, shoot: this.shootPose > 0, action: this.action, slashT: this.slashT, combo: this.combo, tint,
       // sprite-selection extras (ignored by the procedural fallback)

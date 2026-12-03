@@ -143,7 +143,7 @@ export class ClassSelectScene {
     let p;
     if (tt < 1.8) p = { ...base, state: 'IDLE' };
     else if (tt < 3.2) p = { ...base, state: 'RUN' };
-    else if (tt < 5.2) { const k = Math.floor((tt - 3.2) / 0.5) % 3, d = SWORD.combo[k], local = ((tt - 3.2) % 0.5); p = { ...base, state: 'IDLE', action: 'SLASH_' + (k + 1), slashT: Math.min(local, d.time), slashDur: d.time }; if (local > d.time) p = { ...base, state: 'IDLE' }; }
+    else if (tt < 5.2) { const cm = cl.stats.comboMax || 3, k = Math.floor((tt - 3.2) / 0.5) % cm, d = SWORD.combo[(k + 1 >= cm ? 3 : k + 1) - 1], local = ((tt - 3.2) % 0.5); p = { ...base, state: 'IDLE', action: 'SLASH_' + (k + 1), slashT: Math.min(local, d.time), slashDur: d.time }; if (local > d.time) p = { ...base, state: 'IDLE' }; }
     else if (tt < 5.8) p = { ...base, state: 'DASH', stateT: tt - 5.2 };
     else if (tt < 6.4) p = { ...base, state: 'IDLE', shoot: true };
     else p = { ...base, state: 'IDLE' };

@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const page = await (await browser.newContext({ viewport: { width: 891, height: 412 } })).newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.addInitScript((id) => localStorage.setItem('neonOverdriveX.save.v1', JSON.stringify({ classId: id })), CLS);
-await page.goto('http://localhost:8765/index.html?play=1'); await page.waitForTimeout(1200);
+await page.goto('http://localhost:'+(process.env.PORT||8765)+'/index.html?play=1'); await page.waitForTimeout(1200);
 await page.evaluate(() => {
   const g = NOX.scene; g.player.hurt = () => {};   // invulnerable (spikes/shots); pits still kill -> retry
   window.__bot = { held: new Set() };

@@ -43,3 +43,14 @@ Only the frames used are included (`assets/sprites/bosses/`); `tools/pack-bosses
 
 ## Tools
 Capacitor (Android wrapper), Pillow (atlas packing), Playwright (headless tests).
+
+## Classes (v0.5.0)
+
+* **HALBERDIER** uses the free Halberd Warrior sprite sheets (x256 platformer set, 3D-rendered) by **Engvee**. https://engvee.itch.io/free-sideview
+  License (per the itch.io page): free, commercial and non-commercial use, quantity not limited. Downscaled to ~46px, palette-quantised and given the 1px neon outline so it sits with the pixel roster; the dash is a leaned, stretched run cycle.
+* **SAMURAI** uses **Samurai Ossan** by **Banuar**. https://banuar.itch.io/samurai-ossan
+  License (per the itch.io page): CC0 / public domain (credit given here anyway). Used: idle, run, jump, fall, three attacks, parry, hurt, death; the katana is drawn as a neon blade by the outline pass. Dash = leaned run frames plus the engine's afterimages.
+* **KNIGHT** uses **Hero Knight** by **LuizMelo**. https://luizmelo.itch.io/hero-knight
+  License: Creative Commons Zero (CC0), per the pack's License.txt. Used: idle, run, jump, fall, attack 1-2, take hit, death. Dash = leaned run frames plus afterimages.
+
+The three class atlases (`assets/sprites/{halberd,samurai,knight}/`) are rebuilt from locally downloaded packs by `tools/pack-newclasses.py`; the raw packs are **not** redistributed.

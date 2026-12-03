@@ -34,6 +34,9 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * **Living city backdrop:** Warped City parallax skyline (3 layers), flickering neon billboards/monitors, **3 lanes of flying traffic** (police cruisers with light bars, cars, trucks, with headlight and engine glows), fog band and rain.
 * **Leveling:** enemies drop XP shards that home to you; XP caches give +30. Each class levels to **LV 10** independently (`need = 40 + 25*(lv-1)`), gaining HP, damage, stamina, stamina regen and luck per class growth. Progress persists across deaths and runs. A LEVEL UP card shows the gains; the HUD shows LV + XP bar.
 
+## v0.5.0: three new classes
+* **HALBERDIER** (slow heavy: huge reach, high HP and poise), **SAMURAI** (katana duelist; wide parry window = bullet deflect), **KNIGHT** (iron tank with a 2-hit chain and a crushing finisher). Six classes now fill the class select; each levels independently to LV 10, has its own blaster (no stamina cost) and uses the shared dash, perfect-dodge, luck and last-stand systems. Art credits in `CREDITS.md`.
+
 ## v0.4.0: Souls-like bosses
 * **IGNIS, THE THERMAL REAPER** (stage boss) and **JUGGERNAUT MK-II** (combat-zone mini-boss) were rebuilt on a new framework (`js/soulsboss.js`) with real sprite animation: Bruno Farias's scythe reaper (Ignis) and Kronovi's Mecha-Stone Golem (Juggernaut). See `CREDITS.md`.
 * **Souls rules:** wind-ups with red tells (gold `!!` = grab, only dodgeable), delayed/feinted swings, 3-4 hit strings, a grab, a leap, a quake roar, punishable recoveries. A **poise meter** under the boss bar: chain hits to **STAGGER** it, then **RIPOSTE** for x1.5 damage. At 50% HP the boss **transforms** (invulnerable roar, ember aura, +25% tempo, new moves: Flame Breath, 4-hit string, double leap, ember rain / overcharge beam, barrage).

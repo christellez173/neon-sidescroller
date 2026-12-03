@@ -2,8 +2,8 @@
 //   python3 -m http.server 8765 &   node e2e/classshots.mjs [vagabond|striker|naked]   -> screenshots-review/<class>-*.png
 import { chromium } from 'playwright-core';
 const CLS = process.argv[2] || 'vagabond';
-const OUT = '/workspace/sidescroller/screenshots-review';
-const URL = 'http://localhost:8765/index.html';
+const OUT = (process.env.OUT||'/workspace/sidescroller/screenshots-review')+'';
+const URL = 'http://localhost:'+(process.env.PORT||8765)+'/index.html';
 const W = 891, H = 412;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });

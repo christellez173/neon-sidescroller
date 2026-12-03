@@ -78,7 +78,7 @@ export function pickFrame(p) {
     default:
       if (p.landT > 0) return { anim: 'land', f: 0 };
       if (p.runEndT > 0) return { anim: 'runend', f: fa('runend', 0.2 - p.runEndT) };
-      return { anim: 'idle', f: Math.floor(t * A.idle.fps) % 2 };
+      return { anim: 'idle', f: Math.floor(t * A.idle.fps) % (at.meta.fullIdle ? A.idle.frames.length : 2) };   // fullIdle: atlases whose idle is a real loop
   }
 }
 

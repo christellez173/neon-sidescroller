@@ -213,9 +213,12 @@ The player picks a **class** on the CLASS SELECT screen (`js/classselect.js`; sh
 | VAGABOND | pixramen "Vagabond" | agile duelist | fast saber, 2 air-dashes, wide parry window, weak blaster, HP 28 |
 | STRIKER | OcO "Striker" | gunslinger bruiser | strong blaster, fast charge, HP 40, poise, short slow dash |
 | NAKED | recoloured Vagabond frames, weapons stripped | the Deprived | fists only (x0.45 dmg, short reach), HP 18, x1.4 damage taken, **LUCK 10** |
-| ??? x3 | - | locked teaser slots (`LOCKED_SLOTS`) | - |
+| HALBERDIER | Engvee "Halberd Warrior" | slow heavy | reach x1.45, saber x1.3 dmg at x0.72 speed, HP 46, poise 0.65, dmgTaken x0.85, short slow dash, LUCK 2 |
+| SAMURAI | Banuar "Samurai Ossan" | parry duelist | katana x1.2 dmg / reach x1.15, deflect window 0.18s + pad 22 (parry), HP 30, fast clean dash, LUCK 4 |
+| KNIGHT | LuizMelo "Hero Knight" | iron bulwark | **2-hit chain** (`comboMax: 2`, last hit is the heavy finisher), HP 44, dmgTaken x0.8, stamina 110, slower dash, LUCK 2 |
+| ??? | - | locked teaser slots (`LOCKED_SLOTS`, now 0 so six rows fit) | - |
 
-**Stat fields** (multipliers on config.js base values unless noted): `maxHp` (absolute), `dmgTaken`, `knockResist` (0..1 poise, negative = more knockback), `iframes` (post-hit invulnerability), `saberDmg`, `saberSpeed` (scales swing animation + hit windows together), `reach`, `deflectPad` (px) and `deflectWindow` (s) for the parry, `blasterDmg`, `chargeTime` (lower = faster), `runSpeed`, `jumpVel`, `dashSpeed`, `dashTime` (distance = speed x time), `dashCooldown` (s), `airDashes`, `stamina`, `staminaRegen`, `staminaCost`, `luck` (0-10).
+**Stat fields** (multipliers on config.js base values unless noted): `maxHp` (absolute), `dmgTaken`, `knockResist` (0..1 poise, negative = more knockback), `iframes` (post-hit invulnerability), `saberDmg`, `saberSpeed` (scales swing animation + hit windows together), `reach`, `deflectPad` (px) and `deflectWindow` (s) for the parry, `blasterDmg`, `chargeTime` (lower = faster), `runSpeed`, `jumpVel`, `dashSpeed`, `dashTime` (distance = speed x time), `dashCooldown` (s), `airDashes`, `stamina`, `staminaRegen`, `staminaCost`, `luck` (0-10), `comboMax` (melee chain length, default 3; with 2 the last hit uses the heavy finisher def via `Player.comboDef`).
 Cosmetic fields: `color`, `title`, `lore`, `perks[]`, `heroPx` (raw sprite height for the preview), `blasterName`, `muzzle {x, y}` (px forward of centre / px above feet where shots spawn), `fists` (draw punch smears instead of a blade), `sprite` (atlas id).
 
 ### 8.2 Adding a class
@@ -300,3 +303,11 @@ Punch (0.75 s tell) / Smash (punch, delayed punch, overhead slam + shockwaves) /
 
 ### 10.4 Fairness
 Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed dashes (perfect dodges) beats Vagabond in ~30 s and gets Naked to the last 10-40 HP of the boss; e2e/`soulsbot.mjs` measures this with real damage.
+
+## 11. v0.5.0: three more classes (`tools/pack-newclasses.py`)
+* **Art pipeline:** the packer reads the raw packs and builds the standard abstract anim set per class. Frames are Lanczos-downscaled (`pre`) to roster size (~42-46px tall), alpha binarised, quantised to a shared palette (Halberd/Knight), outlined with the 1px cyan edge, nearest-upscaled (`up`), trimmed and packed at atlas `scale: 1`. Atlas meta carries `heroH` (body height, copied into `heroPx`) and `fullIdle: true`.
+* **No pack has a dash/roll**, so `dash` / `airdash` are built from run frames: a horizontal shear (lean) plus a stretch; the engine's cyan/magenta afterimage trail (`game.fx.afterimage`) sells the speed. Attack chains map pack attacks onto `slash1..3`; the Knight's second pack attack is its finisher (`heavy` frames), the Samurai maps its parry animation to `block`.
+* **`fullIdle`:** `pickFrame` normally shows only idle frames 0/1 (the older atlases have breathing frames, not loops). Atlases with `meta.fullIdle` play their whole idle loop.
+* **`comboMax` / `Player.comboDef(n)`:** all chain logic (lunge, chain window, grace, damage def, slash smear) uses `comboMax` instead of the literal 3. Class select preview cycles the same chain.
+* Per-class leveling needs no change (`save.levels[classId]`, `leveledStats`). Shooting still costs no stamina; dodges and melee do.
+* e2e: `e2e/newclasses.mjs` (class select, each new class run / dash / slash chain / shoot, stamina rules, webm). All e2e scripts accept `PORT` / `OUT` env vars.
