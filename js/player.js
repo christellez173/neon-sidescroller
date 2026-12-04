@@ -33,6 +33,7 @@ export class Player {
     this.upgrades = new Set();
     this.energy = {}; for (const w of WEAPONS) this.energy[w.id] = w.energy;
     this.weaponIdx = 0;
+    this.save = save;
     this.respawn(x, y);
   }
   /** Apply a class from the roster (js/classes.js). Called on construction; stats are read live from this.st. */
@@ -210,11 +211,34 @@ export class Player {
     this._hazards(game);
   }
 
+  get canCharge() { return !!(this.save && this.save.chargeShot); }
+  /** Spikes: heavy hit (~50% of base max HP), strong knockback up and away, ignores perfect-dodge / lucky-dodge, short i-frames. */
+  spikeHit(game) {
+    const c = center(this);
+    const dmg = Math.max(1, Math.round(PLAYER.maxHp * 0.5 * this.st.dmgTaken));
+    this.hp -= dmg; this.iframes = 0.9; this.hurtT = PLAYER.hurtTime; this.trailDelay = 0.7;
+    // knock up and toward the nearest spike-free side of the spike patch (so you get thrown clear, not deeper in)
+    const lvl = game.level, T = 24, pcx = this.x + this.w / 2;
+    const ty = Math.floor((this.y + this.h - 1) / T), tcx = Math.floor(pcx / T);
+    let l = tcx, r = tcx;
+    if (lvl.get(tcx, ty) === 2) { while (lvl.get(l - 1, ty) === 2) l--; while (lvl.get(r + 1, ty) === 2) r++; }
+    const dl = pcx - l * T, dr = (r + 1) * T - pcx;
+    const dir = Math.abs(dl - dr) < 2 ? -this.facing : (dl < dr ? -1 : 1);
+    this.vx = dir * 260; this.vy = -PHYS.jumpVel * 0.95;
+    this.action = A.NONE; this.charging = false; this.charge = 0; sfx.chargeHumStop();
+    this.setState(S.HURT); this.dashCarry = false;
+    game.fx.stop(0.1); game.fx.shake(0.6); game.fx.screenFlash('#ff2040', 0.35); game.fx.haptic(40);
+    game.fx.text(c.x, this.y - 12, 'SPIKES! -' + dmg, '#ff3050', 11, 0.9);
+    game.fx.burst(c.x, this.y + this.h, '#ff3050', 14, 200, 0.4, 2);
+    sfx.spike(); sfx.hurt();
+    if (this.hp <= 0) this.die(game, false);
+  }
+
   _hazards(game) {
     const lvl = game.level;
     if (this.y > lvl.pxH + 20) { this.die(game, true); return; }
     if (lvl.touchesSpike(this.x + 2, this.y, this.w - 4, this.h)) {
-      if (this.iframes <= 0) { this.hurt(PLAYER.spikeDamage, -this.facing, game); this.vy = -PHYS.jumpVel * 0.8; }
+      if (this.iframes <= 0) this.spikeHit(game);
     }
   }
 
@@ -297,7 +321,7 @@ export class Player {
       return;
     }
     if (input.pressed.shoot) { this._fireSmall(game); this.charging = true; this.charge = 0; }
-    if (this.charging && input.held.shoot) {
+    if (this.charging && input.held.shoot && this.canCharge) {
       const before = this.chargeTier();
       this.charge += dt;
       const after = this.chargeTier();
@@ -381,6 +405,14 @@ export class Player {
       const d = this.aimDir();
       game.projectiles.push(new Projectile({ x: m.x, y: m.y, vx: d.x * 300, vy: d.y * 300 - 90, grav: 380, r: 6, dmg: 10, element: EL.THERMAL, kind: 'plasma', burn: 3, melts: true, life: 1.6, color: PAL.hot }));
       sfx.mid();
+    } else if (w.id === 'arc') {
+      // Arc-Lightning Whip: mid-range crackling bolt (EMP) that chains to up to 3 nearby enemies on hit (see GameScene._arcChain).
+      const d = this.aimDir();
+      const pr = new Projectile({ x: m.x, y: m.y, vx: d.x * 430, vy: d.y * 430, r: 9, dmg: this.rollDamage(7 * this.st.blasterDmg, game, m), element: EL.EMP, kind: 'arc', life: 0.62, color: '#ffe14a' });
+      game.projectiles.push(pr);
+      this.flashT = 0.1;
+      game.fx.burst(m.x, m.y, '#ffe14a', 6, 140, 0.2, 2);
+      sfx.beam && sfx.beam();
     } else {
       game.fx.text(this.x, this.y - 8, 'LOCKED IN SLICE', PAL.chromeDark, 8);
     }

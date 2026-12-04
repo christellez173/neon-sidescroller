@@ -317,3 +317,14 @@ Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed 
 * Backdrop theme `yard` draws the Industrial Night atlas (`assets/bg/yard/`, packed by `tools/pack-yard.py`) with 4 parallax layers and a teal haze; tiles use a teal riveted walkway palette (`Level.theme`).
 * **Scrap Colossus** uses the shared souls-boss framework (intro, ≥0.5 s tells, gold grab/pull, poise/stagger/riposte, 2 s phase-2 transform, vanquish banner). Atlas `assets/sprites/bosses/colossus.*` is built by `tools/pack-colossus.py` from the original concept (pixelise + part-rig). Prefixes `sc_` / `sc2_` (open core). In phase 2, hits whose source overlaps the chest core box deal ×1.75 and show **CORE!**. Weak to THERMAL (Plasma). Reward is the Arc-Lightning Whip.
 * e2e: `e2e/soulsbot.mjs [class] [seconds] [--video] [stage]`.
+
+## 13. v0.6.1
+* **Facing:** the Colossus atlas is drawn from concept art that natively faces LEFT, so `ScrapColossus._drawColossus` mirrors when `facing > 0`. Hitboxes (`_strike`) already mirror by `facing`.
+* **Phase 3:** `ScrapColossus.update` calls `_meltdown` when `phase === 2 && hp <= 25%` and the boss is in `fight`, so a hit that crosses both thresholds plays the phase-2 transform first. `pr` returns `sc3_` (aliases of `sc2_`), `transAnim()` returns `meltdown`. Tempo via `speed` 1 / 1.18 / 1.32.
+* **New moves** in `moves()`: pound, whip, leap (uses the `air` step), magnet, grind, burst, summon (spawns `ScrapDrone` from `enemies.js` via `game.spawnScrapDrone`), gthrow (seize / lift / hurl). `pool()` gates them by phase. `_choose` skips the last 3 picks.
+* **Molten pools:** `this.pools`, tick damage only to grounded players.
+* **Arc whip:** `Player._fireSpecial` handles `w.id === 'arc'`; `GameScene._arcChain` adds visual `zap` projectiles (`team: 'fx'`, ignored by collision) and chained damage.
+* **Fog:** `GameScene.fog` / `bossReveal`, drawn by `_drawFog` in two layers; Colossus intro extended to 6.2 s.
+* **Arena platforms:** solid tiles in `buildYard` at rows 18, 15, 12.
+* **Pickups:** `energy` and `chargepart` in `pickups.js`. `save.chargeShot` gates charge accumulation (`Player.canCharge`); legacy saves with `cleared.foundry` get it in `loadSave`.
+* **Spikes:** `Player.spikeHit` bypasses `hurt()` (no perfect/lucky dodge, no last stand). Damage = round(32 * 0.5 * dmgTaken).

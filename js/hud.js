@@ -82,7 +82,7 @@ export function drawHUD(ctx, g, W) {
     const trail = main ? (g.bossTrail ?? fill) : fill;
     if (g.sub !== 'bossIntro') { ctx.textAlign = 'left'; ctx.font = (main ? 'bold 12px' : 'bold 10px') + ' monospace'; ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillText(sb.name || 'BOSS', bx + 1, by - 6);
     ctx.fillStyle = '#e9e2cf'; ctx.fillText(sb.name || 'BOSS', bx, by - 7); }
-    if (sb.phase === 2) { ctx.textAlign = 'right'; ctx.fillStyle = '#ff6a2b'; ctx.font = 'bold 9px monospace'; ctx.fillText('PHASE II', bx + bw, by - 7); ctx.textAlign = 'left'; }
+    if (sb.phase >= 2) { ctx.textAlign = 'right'; ctx.fillStyle = sb.phase >= 3 ? '#ff3a1a' : '#ff6a2b'; ctx.font = 'bold 9px monospace'; ctx.fillText(sb.phase >= 3 ? 'PHASE III' : 'PHASE II', bx + bw, by - 7); ctx.textAlign = 'left'; }
     soulsBar(ctx, bx, by, bw, main ? 11 : 8, fill * sb.maxHp, trail * sb.maxHp, sb.maxHp, '#a0301c', '#ee6a45');
     if (sb.poiseMax) {   // poise sliver: drains toward a stagger, flashes gold while staggered
       const pf = sb.stagger > 0 ? 0 : Math.max(0, sb.poise / sb.poiseMax), py = by + (main ? 14 : 11);
@@ -164,10 +164,12 @@ export function drawBanner(ctx, g, W) {
 /** Souls-style boss intro: dark letterbox, the boss rises and roars, then its NAME is carved across the lower third. */
 export function drawBossIntro(ctx, g, W, t) {
   const boss = g.boss;
-  const bars = Math.min(1, t / 0.6) * (t > 3.9 ? Math.max(0, 1 - (t - 3.9) / 0.4) : 1);
+  const foggy = g.spec && g.spec.bossKind === 'colossus';   // Colossus intro is longer (fog rolls in first)
+  const bs = foggy ? 5.7 : 3.9, ns = foggy ? 3.6 : 2.0;
+  const bars = Math.min(1, t / 0.6) * (t > bs ? Math.max(0, 1 - (t - bs) / 0.4) : 1);
   ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, W, 34 * bars); ctx.fillRect(0, 360 - 34 * bars, W, 34 * bars);
   ctx.fillStyle = `rgba(10,0,0,${0.35 * bars})`; ctx.fillRect(0, 0, W, 360);
-  const k = Math.max(0, Math.min(1, (t - 2.0) / 0.9)), out = t > 3.9 ? Math.max(0, 1 - (t - 3.9) / 0.4) : 1;
+  const k = Math.max(0, Math.min(1, (t - ns) / 0.9)), out = t > bs ? Math.max(0, 1 - (t - bs) / 0.4) : 1;
   if (k > 0) {
     ctx.save(); ctx.globalAlpha = k * out; ctx.textAlign = 'center';
     const name = boss.name, size = 22;
@@ -218,8 +220,9 @@ export function drawWeaponGet(ctx, g, W, t, weapon) {
     ctx.fillStyle = weapon.color; ctx.font = 'bold 26px monospace'; ctx.fillText(weapon.name, W * 0.5, 152);
     ctx.fillStyle = PAL.chrome; ctx.font = '10px monospace';
     ctx.fillText(weapon.desc, W * 0.5, 176);
-    ctx.fillText('Added to HUD wheel (RIGHT slot). Hold SWAP to select.', W * 0.5, 194);
-    ctx.fillStyle = PAL.volt; ctx.fillText('Effective vs: VOLT MANTIS (x2.5)', W * 0.5, 212);
+    const slot = ({ plasma: 'RIGHT', arc: 'DOWN', cryo: 'LEFT' })[weapon.id] || 'RIGHT';
+    ctx.fillText(`Added to HUD wheel (${slot} slot). Tap SWAP to cycle, hold SWAP for the wheel.`, W * 0.5, 194);
+    ctx.fillStyle = PAL.volt; ctx.fillText(weapon.id === 'arc' ? 'EMP bolt: chains to up to 3 nearby foes' : 'Effective vs: VOLT MANTIS (x2.5)', W * 0.5, 212);
     ctx.fillStyle = PAL.ok; ctx.fillText('Progress saved.', W * 0.5, 230);
     if (t > 2.6 && Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = PAL.white; ctx.font = 'bold 11px monospace'; ctx.fillText('TAP / JUMP TO CONTINUE', W * 0.5, 270); }
     ctx.globalAlpha = 1;

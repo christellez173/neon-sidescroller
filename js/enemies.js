@@ -49,6 +49,7 @@ export class Enemy {
     // drops scale with the player's LUCK (config.js LUCK): health pellet, rare big capsule, very rare blaster module
     const L = game.player.luck, pl = game.player;
     if (Math.random() < LUCK.pelletBase + L * LUCK.pelletPerPoint) game.pickups.push(new Pickup('pellet', c.x, c.y - 6));
+    if (!this.noDrop && Math.random() < 0.14 + L * 0.01) game.pickups.push(new Pickup('energy', c.x - 8, c.y - 6));   // occasional secondary-weapon refill
     if (Math.random() < L * LUCK.capsulePerPoint) { game.pickups.push(new Pickup('capsule', c.x + 8, c.y - 6)); game.fx.text(c.x, c.y - 18, 'LUCKY DROP', PAL.volt, 8); }
     const left = Object.keys(UPGRADES).filter((id) => !pl.upgrades.has(id));
     if (left.length && Math.random() < L * LUCK.upgradePerPoint) {
@@ -402,6 +403,45 @@ export class HeavyMech extends Enemy {
       ctx.beginPath(); ctx.moveTo(cx + f * this.w * 0.6, my); ctx.lineTo(cx + f * 300, my); ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (tele) { ctx.fillStyle = PAL.danger; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.fillText(this.state === 'stompTele' ? '!! JUMP' : '!', cx, this.y - 6); }
+  }
+}
+
+// ======================================================================= Scrap Drone (summoned by Scrap Colossus, phase 3)
+export class ScrapDrone extends Enemy {
+  constructor(x, y) {
+    super('drone', x, y, 18, 14, 9);
+    this.contact = 3; this.xp = 4; this.vx = 0; this.vy = 0; this.spawnT = 0.5; this.noDrop = true;
+  }
+  update(dt, game) {
+    const p = game.player, c = center(this), pc = center(p);
+    this.spawnT -= dt;
+    const dx = pc.x - c.x, dy = (pc.y - 26) - c.y, d = Math.hypot(dx, dy) || 1;
+    const spd = 78;
+    this.vx += ((dx / d) * spd - this.vx) * Math.min(1, dt * 2.2);
+    this.vy += ((dy / d) * spd - this.vy) * Math.min(1, dt * 2.2);
+    this.x += this.vx * dt; this.y += this.vy * dt + Math.sin(this.t * 7) * 0.4;
+    this.facing = Math.sign(dx) || 1;
+    // keep inside the arena floor
+    const fl = game.level.arena ? game.level.arena.floorY : Infinity;
+    if (this.y + this.h > fl - 6) this.y = fl - 6 - this.h;
+    this.commonUpdate(dt, game);
+  }
+  die(game) {
+    if (this.noDrop) { this.xp = 0; }
+    super.die(game);
+  }
+  draw(ctx, time) {
+    const cx = this.x + this.w / 2, cy = this.y + this.h / 2;
+    const k = this.spawnT > 0 ? 1 - this.spawnT / 0.5 : 1;
+    drawGlow(ctx, cx, cy, 16, '#ff6a2b', 0.5 * k);
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.rotate(Math.sin(time * 3) * 0.15);
+    ctx.fillStyle = this.flash > 0 ? '#fff' : '#3b3330'; ctx.fillRect(-9, -6, 18, 12);
+    ctx.strokeStyle = '#8a7a6a'; ctx.lineWidth = 1; ctx.strokeRect(-9, -6, 18, 12);
+    ctx.fillStyle = '#1c1716'; ctx.fillRect(-6, -3, 12, 6);
+    ctx.fillStyle = '#ffb347'; ctx.fillRect(this.facing * 3 - 2, -2, 4, 4);
+    // little rotor / chain bits
+    ctx.strokeStyle = '#6a5a4a'; ctx.beginPath(); ctx.moveTo(-11, -7); ctx.lineTo(11, -7 + Math.sin(time * 30) * 1.5); ctx.stroke();
+    ctx.restore();
   }
 }
 

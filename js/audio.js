@@ -56,6 +56,7 @@ export const sfx = {
   slash: () => { tone('triangle', 1400, 300, 0.1, 0.6); noise(0.06, 0.3); },
   hit: () => tone('square', 220, 90, 0.08, 0.6),
   clank: () => tone('square', 1800, 1200, 0.06, 0.4),
+  spike: () => { noise(0.18, 0.7); tone('sawtooth', 900, 120, 0.22, 0.7); tone('square', 2400, 1600, 0.05, 0.35); },
   jump: () => tone('square', 300, 600, 0.08, 0.3),
   dash: () => noise(0.12, 0.35),
   hurt: () => tone('sawtooth', 400, 80, 0.25, 0.8),

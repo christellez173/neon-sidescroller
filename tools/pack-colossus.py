@@ -246,6 +246,142 @@ def build_pose(master, pose):
     return palettize(dst, 64)
 
 # -------------------- animation recipes --------------------
+
+def leap_poses(open_=False):
+    # crouch (wind-up) -> launch -> airborne spread -> tuck -> land squash -> recover
+    keys = [
+        dict(lean=-2, bob=0),
+        dict(lean=4, bob=3, squash=0.9, larm=14, rarm=-14, lleg=8, rleg=-8, head=4),
+        dict(lean=8, bob=5, squash=0.82, larm=22, rarm=-22, lleg=12, rleg=-12, head=6),   # deep crouch
+        dict(lean=-6, bob=-4, larm=-30, rarm=30, lleg=-6, rleg=6, head=-6),               # launch
+        dict(lean=-10, bob=-6, larm=-48, rarm=48, lleg=-14, rleg=10, head=-8),            # airborne, arms spread
+        dict(lean=6, bob=-2, larm=-20, rarm=20, lleg=10, rleg=-6, head=4),                # tuck, falling
+        dict(lean=14, bob=6, squash=0.84, larm=30, rarm=-26, head=10),                    # land
+        dict(lean=4, bob=1, squash=0.95, larm=8, rarm=-6),
+    ]
+    for k in keys:
+        k['open'] = open_; k['pulse'] = 0.6 if not open_ else 1.1
+    return keys
+
+def pound_poses(open_=False):
+    # both arms rise overhead, hold, double-fist ground pound, head looks up (calls scrap from above)
+    keys = [
+        dict(larm=-10, rarm=10),
+        dict(larm=-40, rarm=42, lean=-6, bob=-2, head=-8),
+        dict(larm=-70, rarm=72, lean=-10, bob=-4, head=-14),
+        dict(larm=-80, rarm=82, lean=-12, bob=-4, head=-16),   # hold overhead
+        dict(larm=20, rarm=-18, lean=12, bob=5, squash=0.9, head=6),  # pound
+        dict(larm=26, rarm=-22, lean=14, bob=6, squash=0.88, head=8),
+        dict(larm=10, rarm=-8, lean=5, bob=2),
+        dict(larm=0, rarm=0, lean=0),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def whip_poses(open_=False):
+    # chain-whip combo: wind back, whip 1, recoil, long delayed re-wind (feint-ish pause), whip 2 big, recover
+    keys = [
+        dict(rarm=-14, chain=-16, lean=-2),
+        dict(rarm=-36, chain=-40, lean=-6, head=-4),
+        dict(rarm=30, chain=40, lean=6),                      # whip 1
+        dict(rarm=46, chain=60, lean=8, larm=-6),
+        dict(rarm=10, chain=20, lean=2),                      # recoil
+        dict(rarm=-44, chain=-56, lean=-8, head=-6),           # delayed re-wind
+        dict(rarm=-56, chain=-70, lean=-10, head=-8),          # hold (delay)
+        dict(rarm=40, chain=60, lean=8),                      # whip 2
+        dict(rarm=70, chain=95, lean=12, larm=-10, head=6),
+        dict(rarm=20, chain=24, lean=3),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def magnet_poses(open_=False):
+    # magnet arm (left/claw side) raises and points forward, pulsing; body leans back as it pulls
+    keys = [
+        dict(larm=-6),
+        dict(larm=-30, larmx=-6, lean=-4, head=-2),
+        dict(larm=-60, larmx=-12, lean=-8, head=-4, pulse=0.8),
+        dict(larm=-80, larmx=-18, lean=-10, head=-6, pulse=1.2),   # arm level, pointing at player
+        dict(larm=-78, larmx=-20, lean=-12, pulse=1.5),
+        dict(larm=-76, larmx=-18, lean=-10, pulse=1.2),
+        dict(larm=-40, larmx=-8, lean=-4, pulse=0.6),
+        dict(larm=0, lean=0),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def grind_poses(open_=False):
+    # conveyor-tread grind: hunched low, leaning hard forward, legs churning
+    out = []
+    for i in range(8):
+        t = i / 8 * math.tau
+        s = math.sin(t)
+        k = 0 if i < 2 else 1   # first frames: hunch down
+        out.append(dict(open=open_, lean=6 + 12 * (i / 7), bob=3 + abs(s) * 1.5, squash=0.94,
+                        lleg=s * 16, rleg=-s * 16, llegy=max(0, -s) * 3, rlegy=max(0, s) * 3,
+                        larm=18 + s * 6, rarm=-16 - s * 6, head=8, pulse=0.7))
+    return out
+
+def burst_poses(open_=True):
+    # overheated core burst: arms spread wide, chest thrust out, core overcharges, then blast
+    keys = [
+        dict(larm=-10, rarm=10, lean=-2, pulse=0.6),
+        dict(larm=-30, rarm=30, lean=-6, bob=-2, pulse=1.0),
+        dict(larm=-50, rarm=50, lean=-10, bob=-3, head=-8, pulse=1.5),
+        dict(larm=-60, rarm=60, lean=-12, bob=-4, head=-10, pulse=2.0),  # hold, core white-hot
+        dict(larm=-66, rarm=66, lean=4, bob=2, squash=1.04, pulse=2.6),  # blast
+        dict(larm=-40, rarm=40, lean=2, pulse=1.6),
+        dict(larm=-16, rarm=16, pulse=0.8),
+        dict(larm=0, rarm=0, pulse=0.5),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def summon_poses(open_=True):
+    # arms raised to the sky, head back, core flares; scrap drones peel off
+    keys = [
+        dict(larm=-10, rarm=10),
+        dict(larm=-40, rarm=40, lean=-4, head=-6),
+        dict(larm=-75, rarm=75, lean=-8, bob=-2, head=-12, pulse=1.0),
+        dict(larm=-90, rarm=90, lean=-10, bob=-3, head=-14, pulse=1.4),
+        dict(larm=-88, rarm=88, lean=-10, bob=-3, head=-14, pulse=1.6),
+        dict(larm=-60, rarm=60, lean=-6, head=-8, pulse=1.0),
+        dict(larm=-20, rarm=20, lean=-2),
+        dict(),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def gthrow_poses(open_=True):
+    # grab-and-throw: magnet arm reaches (gold tell), clenches, lifts overhead, hurls forward
+    keys = [
+        dict(larm=-4),
+        dict(larm=-20, larmx=-8, lean=-4),
+        dict(larm=-10, larmx=-22, lean=2, head=2),               # reach forward
+        dict(larm=0, larmx=-26, lean=4),                          # clench
+        dict(larm=-60, larmx=-10, lean=-8, bob=-3, head=-8),      # lift
+        dict(larm=-90, larmx=-4, lean=-12, bob=-4, head=-10),     # overhead
+        dict(larm=-20, larmx=-20, lean=12, bob=2, head=8),        # hurl
+        dict(larm=10, larmx=-10, lean=6),
+    ]
+    for k in keys:
+        k['open'] = open_
+    return keys
+
+def meltdown_poses():
+    # phase-3 transformation: shudder, rear up roaring, core goes white-hot
+    out = []
+    for i in range(8):
+        t = i / 7
+        out.append(dict(open=True, pulse=1.0 + t * 2.2, lean=-10 * t + math.sin(i * 3.1) * 3, bob=-3 * t + math.sin(i * 2.7) * 2,
+                        head=-14 * t, larm=-40 * t, rarm=40 * t, car=-10 * t))
+    return out
+
 def lerp(a, b, t):
     return a + (b - a) * t
 
@@ -485,9 +621,37 @@ def main():
     add('sc2_breath', breath_poses(), 10, False)
     add('sc2_rain', rain_poses(), 8, False)
     add('sc2_death', death_poses(), 8, False)
+    # new moves (v0.6.1): closed core (phase 1) + open core (phase 2/3)
+    for pre, op in (('sc_', False), ('sc2_', True)):
+        add(pre + 'leap', leap_poses(op), 10, False)
+        add(pre + 'pound', pound_poses(op), 10, False)
+        add(pre + 'whip', whip_poses(op), 11, False)
+        add(pre + 'magnet', magnet_poses(op), 10, False)
+        add(pre + 'grind', grind_poses(op), 12, True)
+        add(pre + 'burst', burst_poses(op), 10, False)
+        add(pre + 'summon', summon_poses(op), 9, False)
+        add(pre + 'gthrow', gthrow_poses(op), 10, False)
+    add('sc2_meltdown', meltdown_poses(), 8, False)
 
     atlas, meta = pack(entries)
-    atlas.save(OUT_DIR / 'colossus.png', optimize=True)
+    # lossless palette PNG (56 colours + 1 transparent index): ~4x smaller than RGBA
+    rgba = atlas.convert('RGBA')
+    q = rgba.convert('RGB').quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = q.getpalette()[:64 * 3]
+    ncol = max(q.tobytes()) + 1
+    data = bytearray(q.tobytes())
+    for i, al in enumerate(rgba.getchannel('A').tobytes()):
+        if al == 0:
+            data[i] = ncol
+    qp = Image.frombytes('P', rgba.size, bytes(data)); qp.putpalette(pal + [0, 0, 0])
+    qp.save(OUT_DIR / 'colossus.png', optimize=True, transparency=ncol)
+    meta['sc_run'] = meta['sc_walk']
+    for pre in ('sc2_', 'sc3_'):
+        meta[pre + 'run'] = meta['sc2_walk']
+        meta[pre + 'transform'] = meta['sc_transform']
+    for k in list(meta):   # phase 3 (MELTDOWN) reuses the open-core phase-2 frames
+        if k.startswith('sc2_'):
+            meta['sc3_' + k[4:]] = meta[k]
     json.dump({'image': 'colossus.png', 'anims': meta, 'scale': 1.7},
               open(OUT_DIR / 'colossus.json', 'w'), separators=(',', ':'))
     print('atlas', atlas.size, 'anims', len(meta), 'bytes', (OUT_DIR / 'colossus.png').stat().st_size)

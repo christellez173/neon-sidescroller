@@ -131,7 +131,11 @@ export function buildFoundry() {
     { key: 'capsule2', type: 'capsule', x: t(330), y: t(4.4) },
     { key: 'capsule3', type: 'capsule', x: t(410), y: t(20.4) },
     { key: 'cache1', type: 'cache', x: t(74.5), y: t(8.2) },
-    { key: 'cache2', type: 'cache', x: t(227.5), y: t(2.2) },
+    { key: 'cache2', type: 'cache', x: t(228.4), y: t(2.2) },
+    { key: 'chargepart', type: 'chargepart', x: t(226.6), y: t(2.2) },
+    { key: 'nrg1', type: 'energy', x: t(114), y: t(16.2) },
+    { key: 'nrg2', type: 'energy', x: t(250), y: t(5.2) },
+    { key: 'nrg3', type: 'energy', x: t(408), y: t(20.4) },
     { key: 'cache3', type: 'cache', x: t(334), y: t(3.6) },
   ];
   L.signs = [
@@ -232,10 +236,13 @@ export function buildYard() {
   r(361, 0, 361, G - 1, TILE_LOCK); r(399, 0, 399, G - 1, TILE_LOCK);
   r(368, 18, 371, 18); r(389, 18, 392, 18);
 
-  // gate + arena
+  // gate + arena (3 tiers of catwalks / hanging crates: low 72px, mid 144px, high 216px; ~72px steps = one jump)
   r(421, 0, 421, G - 1, TILE_GATE);
   fl(421, 455);
   r(456, 0, 457, G + 1);
+  r(423, 18, 427, 18); r(450, 18, 454, 18);                  // low catwalks by the arena walls
+  r(430, 15, 434, 15); r(443, 15, 447, 15);                  // mid hanging crates
+  r(436, 12, 441, 12);                                       // high central catwalk
 
   L.spawn = { x: t(12), y: t(G) - 38 };
   const cp = (x, trig, extra = {}) => ({ x: t(x), y: t(G) - 38, trigger: t(trig), ...extra });
@@ -273,6 +280,11 @@ export function buildYard() {
     { key: 'y-capsule3', type: 'capsule', x: t(410), y: t(20.4) },
     { key: 'y-cache1', type: 'cache', x: t(78.5), y: t(9.2) },
     { key: 'y-cache2', type: 'cache', x: t(231.5), y: t(2.2) },
+    { key: 'y-nrg1', type: 'energy', x: t(116), y: t(16.2) },
+    { key: 'y-nrg2', type: 'energy', x: t(222), y: t(14) },
+    { key: 'y-nrg3', type: 'energy', x: t(300), y: t(20.4) },
+    { key: 'y-nrg4', type: 'energy', x: t(352), y: t(20.4) },
+    { key: 'y-nrg5', type: 'energy', x: t(409), y: t(20.4) },
     { key: 'y-cache3', type: 'cache', x: t(338), y: t(3.6) },
   ];
   L.signs = [

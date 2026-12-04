@@ -136,7 +136,8 @@ export class SoulsBoss {
     this.act.hitDone = true;
     p.hurt(h.dmg, f, game);
     if (h.grab && p.hp < hp0) {
-      if (h.pull) { p.vx = -f * 300; p.vy = -90; p.x += -f * 36; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, '#ffd24a', 14, 200, 0.45, 2); sfx.boom(); }
+      if (h.seize) { this.seized = true; p.vx = 0; p.vy = 0; game.fx.burst(center(p).x, center(p).y, '#ffd24a', 12, 180, 0.4, 2); sfx.clank && sfx.clank(); }
+      else if (h.pull) { p.vx = -f * 300; p.vy = -90; p.x += -f * 36; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, '#ffd24a', 14, 200, 0.45, 2); sfx.boom(); }
       else { p.vx = f * 260; p.vy = -230; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, PAL.white, 12, 200, 0.4, 2); sfx.boom(); }
     }
     else if (p.hp < hp0 && h.shake) game.fx.shake(h.shake);
@@ -416,13 +417,16 @@ export class ScrapColossus extends SoulsBoss {
     this.walkSpeed = SC.walk; this.runSpeed = SC.run; this.hotTint = '#ff6a2b'; this.hotAlpha = 0.28;
     this.deathTime = 4.2; this.fadeAt = 2.6; this.deathPulse = 1.2; this.arena = arena; this.idleFps = 6;
     this.AT = 'colossus';
+    this.pools = []; this.magnetFx = 0; this.burstFx = 0;
   }
-  get speed() { return this.phase === 1 ? 1 : 1.18; }
+  get speed() { return this.phase === 1 ? 1 : this.phase === 2 ? 1.18 : 1.32; }
+  get pr() { return this.phase >= 3 ? 'sc3_' : this.phase === 2 ? this.pre2 : this.pre; }
+  transAnim() { return this.phase >= 3 ? 'meltdown' : 'transform'; }
   // draw uses atlas 'bosses' by default — override to use the colossus atlas
   auraColor() { return PAL.hot; }
   staggerAnim() { return 'hurt'; }
   staggerFrame(k) { return k < 0.4 ? 0 : (k < 0.75 ? 1 : 2); }
-  transAnim() { return 'transform'; } transFrame(t) { return Math.min(7, t * 5); }
+  transFrame(t) { return Math.min(7, t * 5); }
   deathAnim() { return 'death'; } deathFrame(t) { return Math.min(9, t * 5); }
   finish(game) { game.fx.explosion(center(this).x, center(this).y, 3.2); game.fx.screenFlash('#ff6a2b', 0.7); game.onBossDefeated(this); }
 
@@ -432,7 +436,7 @@ export class ScrapColossus extends SoulsBoss {
     return { x: this.x + this.w / 2 - 18, y: feet - 66 * s - 16, w: 36, h: 34 };
   }
   coreBonus(info) {
-    if (this.phase !== 2) return 1;
+    if (this.phase < 2) return 1;
     const s = info.source; if (!s) return 1;
     const hb = (s.w != null) ? s : { x: s.x - 6, y: s.y - 6, w: 12, h: 12 };
     return overlap(hb, this.coreBox()) ? 1.75 : 1;
@@ -440,14 +444,18 @@ export class ScrapColossus extends SoulsBoss {
 
   _intro(dt, game) {
     const t = this.t, c = center(this);
-    if (t < 1.4) { this.anim = 'idle'; this.frame = (t * 6) | 0; this.facing = -1; if (Math.random() < 0.5) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 40, (Math.random() - 0.5) * 20, -30, 0.5, PAL.hot, 2, 0, true); }
+    if (t < 1.4) { this.anim = 'idle'; this.frame = (t * 6) | 0; this.facing = sgn(center(game.player).x - c.x) || -1; if (Math.random() < 0.5) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 40, (Math.random() - 0.5) * 20, -30, 0.5, PAL.hot, 2, 0, true); }
     else if (t < 2.8) { this.anim = 'slam'; this.frame = Math.min(3, (t - 1.4) * 3); if (t > 2.0 && !this.roared) { this.roared = true; game.fx.shake(0.8); game.fx.ring(c.x, c.y, PAL.hot, 80); game.fx.burst(c.x, c.y, PAL.fire, 28, 280, 0.7, 3, 0, true); sfx.warn(); } }
     else { this.anim = 'idle'; this.frame = (t * 6) | 0; }
   }
   update(dt, game) {
     super.update(dt, game);
     if (!this.alive || this.state === 'dying') return;
-    if (Math.random() < (this.phase === 2 ? 0.65 : 0.22)) {
+    // PHASE 3 at 25%: MELTDOWN (own transform beat). Checked here so a hit that crosses both thresholds still plays phase 2 first.
+    if (this.phase === 2 && this.state === 'fight' && this.hp > 0 && this.hp <= this.maxHp * 0.25) this._meltdown(game);
+    this._updatePools(dt, game);
+    this._magnetTick(dt, game);
+    if (Math.random() < (this.phase >= 3 ? 0.9 : this.phase === 2 ? 0.65 : 0.22)) {
       const c = center(this);
       game.fx.spawn(c.x + (Math.random() - 0.5) * 20, this.y + this.h * 0.42, (Math.random() - 0.5) * 16, -30 - Math.random() * 30, 0.45, Math.random() < 0.5 ? PAL.hot : PAL.fire, 2, 0, true);
     }
@@ -461,14 +469,25 @@ export class ScrapColossus extends SoulsBoss {
       ctx.beginPath(); ctx.ellipse(m.x, this.floorY - 2, 16, 5, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 0.14; ctx.fillStyle = PAL.danger; ctx.fillRect(m.x - 8, this.floorY - 330, 16, 330); ctx.globalAlpha = 1;
     }
+    // molten pools left by the leaping body-slam
+    for (const pool of this.pools) {
+      const k = Math.min(1, pool.life / 0.8), fl = this.floorY;
+      ctx.globalAlpha = 0.85 * k;
+      drawGlow(ctx, pool.x, fl - 4, 40, PAL.hot, 0.55 * k);
+      ctx.fillStyle = '#c93a08'; ctx.beginPath(); ctx.ellipse(pool.x, fl - 2, 30, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff8a1a'; ctx.beginPath(); ctx.ellipse(pool.x, fl - 3, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(pool.x + Math.sin(time * 5) * 4, fl - 3, 9, 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     if (!this.alive) return;
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(c.x, this.floorY - 1, this.w * 0.75 * (this.onGround ? 1 : 0.7), 6, 0, 0, Math.PI * 2); ctx.fill();
-    const hot = this.phase === 2, dying = this.state === 'dying';
+    const hot = this.phase >= 2, melt = this.phase >= 3, dying = this.state === 'dying';
     if (!dying) drawGlow(ctx, c.x, c.y, 70 + Math.sin(time * 6) * 8, this.auraColor(), hot ? 0.55 : 0.2);
     if (this.stagger > 0) drawGlow(ctx, c.x, c.y, 58, '#ffd24a', 0.35 + 0.2 * Math.sin(time * 24));
     if (this.tele) drawGlow(ctx, c.x, c.y, 50, this.tele === 'gold' ? '#ffd24a' : PAL.danger, 0.28 + 0.2 * Math.sin(time * 30));
     let name = this.pr + this.anim; if (!anim(ATL, name)) name = this.pr + 'idle';
-    const flip = this.facing < 0;
+    // The concept-derived sprite natively faces LEFT, so mirror it when the boss faces right.
+    const flip = this.facing > 0;
     { const A = anim(ATL, name); if (A && A.loop) this.frame = ((this.frame | 0) % A.frames.length + A.frames.length) % A.frames.length; }
     const alpha = dying ? Math.max(0, 1 - Math.max(0, this.dyingT - this.fadeAt) / 1.4) : 1;
     const opts = { flip, scale: this.scale, alpha };
@@ -476,7 +495,24 @@ export class ScrapColossus extends SoulsBoss {
     if (!ok) { ctx.fillStyle = this.flash > 0 ? '#fff' : '#543'; ctx.fillRect(this.x, this.y, this.w, this.h); return; }
     if (this.flash > 0) { ctx.globalAlpha = 0.4; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff' }); ctx.globalAlpha = 1; }
     if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.45 + 0.35 * Math.sin(time * 28) }); ctx.globalCompositeOperation = 'source-over'; }
-    else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.hotTint, alpha: this.hotAlpha + 0.12 * Math.sin(time * 8) }); ctx.globalCompositeOperation = 'source-over'; }
+    else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: melt ? '#ff3a10' : this.hotTint, alpha: (melt ? 0.42 : this.hotAlpha) + 0.12 * Math.sin(time * (melt ? 14 : 8)) }); ctx.globalCompositeOperation = 'source-over'; }
+    // magnet pull: field lines streaming from the magnet arm toward the boss
+    if (this.magnetFx > 0 && !dying) {
+      const ax = c.x + this.facing * 70, ay = c.y - 10;
+      ctx.save(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 5; i++) {
+        const ph = ((time * 1.6 + i / 5) % 1), yy = ay - 40 + i * 20;
+        const x1 = ax + this.facing * (60 + ph * 260), x0 = x1 + this.facing * 26;
+        ctx.globalAlpha = 0.7 * (1 - ph) * Math.min(1, this.magnetFx * 2);
+        ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy + 4); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // core burst charge-up glow
+    if (this.burstFx > 0 && !dying) {
+      const k = 1 - this.burstFx / 1.2;
+      drawGlow(ctx, c.x, c.y + 6, 30 + k * 90, '#fff1c0', 0.25 + 0.5 * k);
+    }
     if (hot && !dying) {
       const b = this.coreBox();
       ctx.strokeStyle = PAL.hot; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(time * 8); ctx.lineWidth = 2;
@@ -485,13 +521,52 @@ export class ScrapColossus extends SoulsBoss {
     if (this.tele && this.act) { ctx.fillStyle = this.tele === 'gold' ? '#ffd24a' : PAL.danger; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; if (Math.floor(time * 14) % 2) ctx.fillText(this.tele === 'gold' ? '!!' : '!', c.x, this.y - 8); }
   }
 
+  _meltdown(game) {
+    this.phase = 3; this.state = 'transform'; this.transT = 0; this.act = null; this.tele = null; this.stagger = 0; this.markers = [];
+    this.untargetable = true; this.poise = this.poiseMax; this.seized = false;
+    for (const p of game.projectiles) if (p.team === 'enemy') p.alive = false;
+    game.fx.stop(0.2); game.fx.shake(0.9); game.fx.screenFlash('#ff3a10', 0.6); sfx.warn();
+    game.banner('MELTDOWN', 'The frame splits open. It is faster and calls in scrap drones.', '#ff3a10', 2.4);
+  }
+
+  _updatePools(dt, game) {
+    const p = game.player;
+    for (const pool of this.pools) {
+      pool.life -= dt; pool.tick -= dt;
+      if (Math.random() < 0.35) game.fx.spawn(pool.x + (Math.random() - 0.5) * 44, this.floorY - 4, (Math.random() - 0.5) * 10, -40 - Math.random() * 40, 0.5, Math.random() < 0.5 ? PAL.hot : '#ffe14a', 2, 0, true);
+      const box = { x: pool.x - 26, y: this.floorY - 16, w: 52, h: 16 };
+      if (p.alive && p.onGround && overlap(box, p) && pool.tick <= 0) { pool.tick = 0.6; p.hurt(3, Math.sign(center(p).x - pool.x) || 1, game); }
+    }
+    this.pools = this.pools.filter((q) => q.life > 0);
+  }
+  // vary move selection: never use a move that appeared in the last 3 picks (falls back to "not the last one")
+  _choose(game) {
+    const all = this.pool();
+    let pool = all.filter((m) => !this.history.slice(-3).includes(m.name));
+    if (!pool.length) pool = all.filter((m) => m.name !== this.lastMove);
+    if (!pool.length) pool = all;
+    const pc = center(game.player), c = center(this), dist = Math.abs(pc.x - c.x);
+    let tot = 0; const w = pool.map((m) => { const near = dist >= m.r[0] - 30 && dist <= m.r[1] + 40; const v = m.w * (near ? 2.2 : 1); tot += v; return v; });
+    let r = Math.random() * tot; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[0];
+  }
+  idleGap() { return (this.phase === 1 ? 0.55 : this.phase === 2 ? 0.38 : 0.26) + Math.random() * 0.25; }
+
+  _magnetTick(dt, game) {
+    if (this.magnetFx > 0) this.magnetFx -= dt;
+    if (this.burstFx > 0) this.burstFx -= dt;
+  }
+
   pool() {
     const m = [
       { name: 'slam', w: 3, r: [20, 110] }, { name: 'sweep', w: 2.5, r: [30, 140] },
       { name: 'grab', w: 2, r: [20, 90] }, { name: 'throw', w: 2, r: [140, 420] },
       { name: 'charge', w: 2, r: [130, 400] },
     ];
-    if (this.phase === 2) m.push({ name: 'breath', w: 2.5, r: [40, 280] }, { name: 'rain', w: 1.6, r: [0, 420] }, { name: 'double', w: 3, r: [20, 120] });
+    m.push({ name: 'pound', w: 2, r: [60, 420] }, { name: 'whip', w: 2.2, r: [30, 170] });
+    if (this.phase >= 2) m.push({ name: 'breath', w: 2.2, r: [40, 280] }, { name: 'rain', w: 1.4, r: [0, 420] }, { name: 'double', w: 2.4, r: [20, 120] },
+      { name: 'leap', w: 2.4, r: [80, 380] }, { name: 'magnet', w: 1.8, r: [120, 460] }, { name: 'grind', w: 2, r: [120, 460] });
+    if (this.phase >= 3) m.push({ name: 'burst', w: 2.4, r: [0, 160] }, { name: 'summon', w: 1.6, r: [0, 460] }, { name: 'gthrow', w: 2.2, r: [20, 110] });
     return m;
   }
   moves() {
@@ -546,6 +621,120 @@ export class ScrapColossus extends SoulsBoss {
         { d: 0.55, anim: 'slam', f0: 0, f1: 3, tele: 'red', pulse: true },
         { d: 0.28, anim: 'slam', f0: 4, f1: 5.5, hit: { x0: -24, x1: 100, y0: 0, y1: 100, dmg: 6, shake: 0.6 }, on: (b, g) => { b.tele = null; g.fx.shake(0.55); sfx.boom(); shock(b, g, -1, 4, 260); shock(b, g, 1, 4, 260); } },
         rec('slam', 1.1, 6, 7.9),
+      ],
+
+      // ---- v0.6.1 new moves ----------------------------------------------------------------
+      // Ground pound: both fists overhead, scrap rains from the ceiling onto marked spots (platforms don't protect you).
+      pound: () => [
+        { d: 0.8, anim: 'pound', f0: 0, f1: 3, tele: 'red', pulse: true, on: (b, g) => {
+          b.markers = []; const A = b.bounds, pc = center(g.player);
+          b.markers.push({ x: pc.x, t: 0 });
+          for (let i = 0; i < 4; i++) b.markers.push({ x: A.x0 + 40 + Math.random() * (A.x1 - A.x0 - 80), t: 0 });
+        } },
+        { d: 0.3, anim: 'pound', f0: 4, f1: 5.5, hit: { x0: -30, x1: 80, y0: 0, y1: 50, dmg: 5, shake: 0.5 }, on: (b, g) => {
+          b.tele = null; g.fx.shake(0.6); sfx.boom();
+          for (const m of b.markers) g.projectiles.push(new Projectile({ team: 'enemy', x: m.x, y: b.floorY - 340, vx: 0, vy: 120, grav: 520, r: 9, dmg: 4, kind: 'slag', weak: false, life: 2.4 }));
+          b.markers = [];
+        } },
+        rec('pound', 1.0, 6, 7.9),
+      ],
+      // Chain-whip combo: whip, recoil, delayed re-wind (red tell again), big delayed final whip.
+      whip: () => [
+        { d: 0.6, anim: 'whip', f0: 0, f1: 1.5, tele: 'red', track: true, lockAt: 0.4, pulse: true },
+        { d: 0.26, anim: 'whip', f0: 2, f1: 3.9, hit: { x0: -20, x1: 150, y0: 0, y1: 90, dmg: 4, shake: 0.3 }, on: (b) => { b.tele = null; sfx.dash && sfx.dash(); } },
+        { d: 0.3, anim: 'whip', f0: 4, f1: 4.9 },
+        { d: 0.75, anim: 'whip', f0: 5, f1: 6.9, tele: 'red', track: true, lockAt: 0.35, pulse: true },
+        { d: 0.3, anim: 'whip', f0: 7, f1: 8.9, hit: { x0: -30, x1: 175, y0: 0, y1: 110, dmg: 6, shake: 0.45 }, on: (b, g) => { b.tele = null; g.fx.shake(0.4); sfx.slash && sfx.slash(); } },
+        rec('whip', 1.0, 9, 9.9),
+      ],
+      // Leaping body-slam: crouch, leap toward the player, land with shockwaves + molten pools on both sides.
+      leap: () => [
+        { d: 0.75, anim: 'leap', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.5, pulse: true },
+        { air: { vy: -620, vx: 0 }, anim: 'leap', f0: 3, f1: 5, on: (b, g) => {
+          b.tele = null;
+          const pc = center(g.player), c = center(b); b.facing = sgn(pc.x - c.x);
+          const flight = 2 * 620 / 1250;   // time to rise and fall back to the floor
+          b.act.s.air.vx = Math.max(-340, Math.min(340, (pc.x - c.x) / flight));
+          b.act.s.air.vy = -620;
+        } },
+        { d: 0.45, anim: 'leap', f0: 6, f1: 6.9, hit: { x0: -110, x1: 110, y0: 0, y1: 40, dmg: 6, shake: 0.7 }, on: (b, g) => {
+          g.fx.shake(0.8); sfx.boom();
+          shock(b, g, 1, 4, 250); shock(b, g, -1, 4, 250);
+          const c = center(b);
+          for (const dx of [-120, 120]) b.pools.push({ x: c.x + dx, life: 4.0, max: 4.0, tick: 0 });
+        } },
+        rec('leap', 1.0, 7, 7.9),
+      ],
+      // Magnet pull: magnet arm points at the player and drags them (and scrap debris) toward the boss.
+      magnet: () => [
+        { d: 0.9, anim: 'magnet', f0: 0, f1: 3, tele: 'red', track: true, lockAt: 0.6, pulse: true },
+        { d: 1.3, anim: 'magnet', f0: 3, f1: 5.5, on: (b, g) => {
+          b.tele = null; b.magnetFx = 1.3; b._debT = 0.45; sfx.charge && sfx.charge();
+        }, tick: (b, g, dt) => {
+          const p = g.player, pc = center(p), c = center(b);
+          if (p.alive) { const dir = Math.sign(c.x - pc.x) || 1; p.vx += dir * 520 * dt; }
+          b._debT -= dt;
+          if (b._debT <= 0) {
+            b._debT = 0.55;
+            // debris starts beyond the player (away from the boss) and rolls toward the boss, through the player
+            const dir = Math.sign(c.x - pc.x) || 1;
+            const sx = pc.x - dir * (120 + Math.random() * 80);
+            g.projectiles.push(new Projectile({ team: 'enemy', x: sx, y: b.floorY - 10, vx: dir * 210, r: 8, dmg: 3, kind: 'debris', weak: false, life: 3.0 }));
+          }
+        } },
+        rec('magnet', 1.0, 6, 7.9),
+      ],
+      // Conveyor-tread grind: hunches low and grinds forward, sparking; jump over it or onto a platform.
+      grind: () => [
+        { d: 0.7, anim: 'grind', f0: 0, f1: 1.5, tele: 'red', track: true, lockAt: 0.45, pulse: true },
+        { d: 1.1, anim: 'grind', f0: 2, f1: 7.9, vx: 230, hit: { x0: -20, x1: 70, y0: 0, y1: 60, dmg: 5, multi: true, shake: 0.3 }, on: (b, g) => { b.tele = null; sfx.dash && sfx.dash(); },
+          tick: (b, g) => { const c = center(b); if (Math.random() < 0.6) g.fx.spawn(c.x + b.facing * 30, b.floorY - 4, -b.facing * 80 + (Math.random() - 0.5) * 60, -80 - Math.random() * 80, 0.35, Math.random() < 0.5 ? '#ffd24a' : PAL.hot, 2, 300, true); } },
+        rec('grind', 1.0, 6, 7.9),
+      ],
+      // Overheated core burst: long tell, chest goes white-hot, then a radial blast around the boss (both sides, low + mid).
+      burst: () => [
+        { d: 1.2, anim: 'burst', f0: 0, f1: 3, tele: 'red', pulse: true, on: (b) => { b.burstFx = 1.2; } },
+        { d: 0.5, anim: 'burst', f0: 4, f1: 5.5, hit: { x0: -150, x1: 150, y0: 0, y1: 170, dmg: 7, shake: 0.8 }, on: (b, g) => {
+          b.tele = null; b.burstFx = 0; const c = center(b);
+          g.fx.shake(0.9); g.fx.screenFlash(PAL.hot, 0.45); sfx.boom();
+          g.fx.ring(c.x, c.y + 10, PAL.hot, 150); g.fx.ring(c.x, c.y + 10, '#ffe9a8', 100);
+          g.fx.burst(c.x, c.y, PAL.fire, 40, 380, 0.7, 3, 0, true);
+        } },
+        rec('burst', 1.3, 6, 7.9),
+      ],
+      // Summon scrap drones (phase 3): arms to the sky, up to 2 drones peel off.
+      summon: () => [
+        { d: 0.9, anim: 'summon', f0: 0, f1: 3, tele: 'red', pulse: true },
+        { d: 0.4, anim: 'summon', f0: 3, f1: 5, on: (b, g) => {
+          b.tele = null;
+          const alive = g.enemies.filter((e) => e.alive && e.scrapDrone).length;
+          const n = Math.max(0, Math.min(2, 3 - alive));
+          const c = center(b);
+          for (let i = 0; i < n; i++) {
+            const d = g.spawnScrapDrone ? g.spawnScrapDrone(c.x + (i ? 50 : -50), b.y - 20 - i * 20) : null;
+            if (d) { g.fx.ring(center(d).x, center(d).y, PAL.hot, 26); }
+          }
+          sfx.warn();
+        } },
+        rec('summon', 0.9, 6, 7.9),
+      ],
+      // Grab-and-throw (gold tell): magnet arm snatches the player, lifts and hurls them across the arena.
+      gthrow: () => [
+        { d: 0.85, anim: 'gthrow', f0: 0, f1: 2, tele: 'gold', track: true, lockAt: 0.55, pulse: true },
+        { d: 0.35, anim: 'gthrow', f0: 2, f1: 3.9, hit: { x0: -10, x1: 105, y0: 0, y1: 120, dmg: 4, grab: true, seize: true }, on: (b) => { b.tele = null; } },
+        { d: 0.45, anim: 'gthrow', f0: 4, f1: 5.9, on: (b, g) => {   // lift
+          const p = g.player;
+          if (b.seized && p.alive) { p.x = center(b).x + b.facing * 30 - p.w / 2; p.y = b.y - 10; p.vx = 0; p.vy = 0; }
+        }, tick: (b, g) => {
+          const p = g.player;
+          if (b.seized && p.alive) { p.x = center(b).x + b.facing * 30 - p.w / 2; p.y = b.y - 10; p.vx = 0; p.vy = 0; }
+        } },
+        { d: 0.3, anim: 'gthrow', f0: 6, f1: 7.5, on: (b, g) => {   // hurl
+          const p = g.player;
+          if (b.seized && p.alive) { p.vx = b.facing * 460; p.vy = -260; p.iframes = Math.max(p.iframes, 0.6); g.fx.shake(0.5); sfx.boom(); }
+          b.seized = false;
+        } },
+        rec('gthrow', 1.0, 7, 7.9),
       ],
     };
   }

@@ -5,17 +5,17 @@
  */
 import { PAL, TOUCH, FEEL } from './config.js';
 import { WEAPONS } from './elements.js';
-import { FX } from './fx.js';
+import { FX, drawGlow } from './fx.js';
 import { Backdrop } from './level.js';
 import { STAGES, buildFoundry } from './stages.js';
 import { Player, drawPlayerPose } from './player.js';
-import { makeEnemy } from './enemies.js';
+import { makeEnemy , ScrapDrone } from './enemies.js';
 import { LEVEL } from './leveling.js';
 import { drawSprite, frameIdx } from './esprites.js';
 import { Ignis, ScrapColossus } from './soulsboss.js';
 import { drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
-import { overlap, center, findLockTarget } from './combat.js';
+import { Projectile, overlap, center, findLockTarget } from './combat.js';
 import { spawnImpact, drawVfxAnims } from './beamvfx.js';
 import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, drawLevelUp, WHEEL_SLOTS } from './hud.js';
 import { writeSave } from './save.js';
@@ -49,10 +49,12 @@ export class GameScene {
     this.enemies = this.level.spawns.map(makeEnemy);
     this.level.resetCrumbles(); this.level.lockActive = false; this.miniBoss = null; this.zoneEnemies = [];
     this.zones = (this.level.locks || []).map((z) => ({ ...z, state: this.checkpoint >= 4 ? 'done' : 'idle', wave: -1 }));
-    this.pickups = this.level.items.filter((i) => !this.collected.has(i.key)).map((i) => { const p = new Pickup(i.type, i.x, i.y, { id: i.id }); p.key = i.key; return p; });
+    this.pickups = this.level.items.filter((i) => !this.collected.has(i.key) && !(i.type === 'chargepart' && this.save.chargeShot)).map((i) => { const p = new Pickup(i.type, i.x, i.y, { id: i.id }); p.key = i.key; return p; });
     this.projectiles = []; this.boss = null; this.bossShown = false; this.bossBarFill = 0;
     this.level.gateLocked = false;
   }
+  spawnScrapDrone(x, y) { const d = new ScrapDrone(x, y); d.scrapDrone = true; this.enemies.push(d); return d; }
+
   hittables() { const h = this.enemies.filter((e) => e.alive); if (this.boss && this.boss.alive) h.push(this.boss); return h; }
   banner(title, sub, color = PAL.cyan, dur = 2.4) { this.bannerData = { title, sub, color, t: dur, max: dur }; }
 
@@ -72,8 +74,20 @@ export class GameScene {
 
     if (this.sub === 'play') { if (this._updateWheel(dt)) return; this.runTime += dt; }
     if (this.sub === 'bossIntro') {
-      this.bossBarFill = Math.min(1, Math.max(0, (this.subT - 2.6) / 1.5));
-      if (this.subT > 4.3) { this.sub = 'play'; this.subT = 0; this.boss.begin(); this.bossShown = true; this.bossBarFill = 1; }
+      const foggy = this.spec.bossKind === 'colossus';
+      if (foggy) {
+        // FOG: thick fog rolls in, the Colossus looms as a silhouette with glowing eyes/core, then the fog thins.
+        const s = this.subT;
+        this.fog = s < 1.6 ? Math.min(1, s / 1.2) : s < 4.2 ? 1 : Math.max(0.16, 1 - (s - 4.2) / 1.8);
+        this.bossReveal = Math.max(0, Math.min(1, (s - 1.4) / 2.2));
+        this.bossBarFill = Math.min(1, Math.max(0, (s - 4.4) / 1.4));
+        if (s > 6.2) { this.sub = 'play'; this.subT = 0; this.boss.begin(); this.bossShown = true; this.bossBarFill = 1; }
+      } else {
+        this.bossBarFill = Math.min(1, Math.max(0, (this.subT - 2.6) / 1.5));
+        if (this.subT > 4.3) { this.sub = 'play'; this.subT = 0; this.boss.begin(); this.bossShown = true; this.bossBarFill = 1; }
+      }
+    } else if (this.fog > 0.16 && this.boss) {
+      this.fog = Math.max(0.16, this.fog - dt * 0.25);   // settle to a light haze during the fight
     }
     if (this.sub === 'weaponGet') {
       if (this.subT > 2.6 && (this.taps.length || this.input.pressed.jump || this.keys.includes('confirm'))) this.app.toStageSelect();
@@ -142,6 +156,29 @@ export class GameScene {
     return this.wheelOpen;
   }
 
+  /** Arc-Lightning Whip: after hitting a target, arc to up to 3 more nearby enemies (each jump -25% damage). */
+  _arcChain(pr, first, targets) {
+    const zap = (a, b, life = 0.28) => this.projectiles.push(new Projectile({ team: 'fx', kind: 'zap', pts: [a, b], life, maxLife: life, r: 0, dmg: 0 }));
+    const pc = center(this.player);
+    zap({ x: pc.x + this.player.facing * 10, y: pc.y - 4 }, center(first), 0.22);
+    const hit = new Set([first]); let from = first, dmg = pr.dmg;
+    for (let jump = 0; jump < 3; jump++) {
+      const fc = center(from); let best = null, bd = 170;
+      for (const t of targets) {
+        if (!t.alive || hit.has(t) || t.untargetable) continue;
+        const d = Math.hypot(center(t).x - fc.x, center(t).y - fc.y);
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (!best) break;
+      dmg = Math.max(2, Math.round(dmg * 0.75));
+      best.takeHit({ dmg, element: pr.element, dir: Math.sign(center(best).x - fc.x) || 1, source: from }, this);
+      zap(fc, center(best));
+      this.fx.burst(center(best).x, center(best).y, '#ffe14a', 6, 120, 0.25, 2);
+      hit.add(best); from = best;
+    }
+    if (hit.size > 1) this.fx.text(center(first).x, first.y - 16, 'CHAIN x' + hit.size, '#ffe14a', 9, 0.7);
+  }
+
   _updateProjectiles(dt) {
     const p = this.player, targets = this.hittables();
     for (const pr of this.projectiles) {
@@ -155,10 +192,12 @@ export class GameScene {
           const res = t.takeHit({ dmg: pr.dmg, element: pr.element, dir: Math.sign(pr.vx) || 1, source: box, burn: pr.burn, isBeam: pr.isBeam }, this);
           if (pr.hitSet) pr.hitSet.add(t);
           if (res === 'blocked') { pr.alive = false; break; }
-          if (res === 'hit') { if (pr.kind === 'mid' || pr.kind === 'max') spawnImpact(this.fx, pr.x, pr.y, pr.kind === 'max' ? 2 : 1, pr.flick); else this.fx.burst(pr.x, pr.y, pr.color, 6, 120, 0.2, 2); if (!pr.pierce) { pr.alive = false; break; } }
+          if (res === 'hit') { if (pr.kind === 'mid' || pr.kind === 'max') spawnImpact(this.fx, pr.x, pr.y, pr.kind === 'max' ? 2 : 1, pr.flick); else this.fx.burst(pr.x, pr.y, pr.color, 6, 120, 0.2, 2);
+            if (pr.kind === 'arc') this._arcChain(pr, t, targets);
+            if (!pr.pierce) { pr.alive = false; break; } }
           if (res === 'immune' && !pr.isBeam) { pr.alive = false; break; }
         }
-      } else if (p.alive) {
+      } else if (pr.team === 'enemy' && p.alive) {
         const pb = { x: p.x + 3, y: p.y + 4, w: p.w - 6, h: p.h - 6 };
         if (overlap(box, pb) && p.iframes <= 0) {
           p.hurt(pr.dmg, Math.sign(pr.vx) || (center(p).x > pr.x ? 1 : -1), this);
@@ -209,6 +248,75 @@ export class GameScene {
         this.zoneEnemies = z.waves[z.wave].map(makeEnemy);
         for (const e of this.zoneEnemies) { this.enemies.push(e); const c = center(e); this.fx.ring(c.x, c.y, PAL.magenta, 30); this.fx.burst(c.x, c.y, PAL.magenta, 10, 120, 0.4, 2); if (e.boss) { this.miniBoss = e; this.banner('WARNING', e.name + ' INBOUND', PAL.danger, 2); this.fx.shake(0.5); } }
         if (z.wave > 0 && !this.miniBoss) this.banner('WAVE ' + (z.wave + 1) + ' / ' + z.waves.length, '', PAL.fire, 1.2);
+      }
+    }
+  }
+
+  /**
+   * Layered drifting fog (Colossus intro). 'back' sits behind projectiles/player-front? We draw back after actors so the
+   * boss becomes a silhouette; glowing eyes/core are re-drawn on top so they burn through the fog. 'front' adds wisps.
+   */
+  _drawFog(ctx, W, t, layer) {
+    const c = this.cam, f = this.fog, reveal = this.bossReveal ?? 1;
+    const top = c.y, H = 360;
+    if (layer === 'back') {
+      // base haze
+      const g = ctx.createLinearGradient(0, top, 0, top + H);
+      g.addColorStop(0, `rgba(120,140,130,${0.55 * f})`);
+      g.addColorStop(0.55, `rgba(150,160,140,${0.72 * f})`);
+      g.addColorStop(1, `rgba(90,100,95,${0.8 * f})`);
+      ctx.fillStyle = g; ctx.fillRect(c.x, top, W, H);
+      // parallax fog banks (soft blobs) drifting at different speeds
+      for (let L = 0; L < 3; L++) {
+        const speed = 14 + L * 16, par = 0.3 + L * 0.3;
+        for (let i = 0; i < 7; i++) {
+          const span = W + 400;
+          const x = c.x + (((i * 190 + L * 70 - t * speed - c.x * par) % span) + span) % span - 200;
+          const y = top + 90 + L * 80 + Math.sin(t * 0.6 + i * 1.7 + L) * 18;
+          const r = 120 + L * 40 + (i % 3) * 20;
+          const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+          rg.addColorStop(0, `rgba(190,200,185,${(0.32 - L * 0.05) * f})`);
+          rg.addColorStop(1, 'rgba(190,200,185,0)');
+          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // boss silhouette + glowing eyes/core burning through the fog
+      const b = this.boss;
+      if (b && b.alive && reveal > 0 && f > 0.05) {
+        const bc = { x: b.x + b.w / 2, y: b.y + b.h };
+        ctx.save(); ctx.globalAlpha = Math.min(1, reveal) * Math.min(1, f * 1.4) * 0.55;
+        // dark silhouette: tinted copy
+        const nm = (b.pr || '') + 'idle';
+        drawSprite(ctx, 'colossus', nm, 0, bc.x, bc.y, { flip: b.facing > 0, scale: b.scale, tint: '#0b0d0c' });
+        ctx.restore();
+        const ex = bc.x - b.facing * 30, ey = b.y + 36;
+        const pulse = 0.7 + 0.3 * Math.sin(t * 6);
+        drawGlow(ctx, ex, ey, 16, '#ffb347', 0.9 * reveal * f * pulse);
+        drawGlow(ctx, ex + b.facing * 9, ey + 2, 10, '#ffb347', 0.8 * reveal * f * pulse);
+        drawGlow(ctx, bc.x + b.facing * 2, b.y + 78, 34, '#ff6a1a', 0.75 * reveal * f * pulse);
+      }
+      // embers / dim lights glowing through
+      if (Math.random() < 0.5 * f) this.fogEmbers = (this.fogEmbers || []);
+      this.fogEmbers = this.fogEmbers || [];
+      if (this.fogEmbers.length < 26 && Math.random() < 0.6) this.fogEmbers.push({ x: c.x + Math.random() * W, y: top + 200 + Math.random() * 150, vx: -10 + Math.random() * 20, vy: -12 - Math.random() * 20, life: 2 + Math.random() * 2 });
+      for (const e of this.fogEmbers) {
+        e.x += e.vx * 0.016; e.y += e.vy * 0.016; e.life -= 0.016;
+        ctx.globalAlpha = Math.max(0, Math.min(1, e.life / 2)) * f;
+        drawGlow(ctx, e.x, e.y, 7, '#ff9a3a', 0.8);
+        ctx.fillStyle = '#ffd9a0'; ctx.fillRect(e.x - 1, e.y - 1, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      this.fogEmbers = this.fogEmbers.filter((e) => e.life > 0);
+    } else {
+      // front wisps near the floor
+      for (let i = 0; i < 4; i++) {
+        const span = W + 500;
+        const x = c.x + (((i * 300 - t * 40 - c.x * 0.9) % span) + span) % span - 250;
+        const y = top + 300 + Math.sin(t * 0.8 + i) * 10;
+        const rg = ctx.createRadialGradient(x, y, 0, x, y, 180);
+        rg.addColorStop(0, `rgba(200,205,190,${0.28 * f})`);
+        rg.addColorStop(1, 'rgba(200,205,190,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, y, 220, 60, 0, 0, Math.PI * 2); ctx.fill();
       }
     }
   }
@@ -290,11 +398,13 @@ export class GameScene {
       else drawPlayerPose(ctx, a, t, k * 0.55);
     }
     this.player.draw(ctx, t);
+    if (this.fog > 0) this._drawFog(ctx, W, t, 'back');
     for (const pr of this.projectiles) pr.draw(ctx, t);
     for (const a of fx.sprAnims) drawSprite(ctx, a.atlas, a.name, frameIdx(a.atlas, a.name, a.t), a.x, a.y, { scale: a.scale });
     fx.drawParticles(ctx); drawVfxAnims(ctx, fx);
     if (this.sub === 'play') drawReticle(ctx, this.player, t);
     fx.drawTexts(ctx);
+    if (this.fog > 0) this._drawFog(ctx, W, t, 'front');
     ctx.restore();
 
     drawHUD(ctx, this, W);

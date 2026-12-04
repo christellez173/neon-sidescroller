@@ -175,11 +175,14 @@ export class Level {
         if (open(1, 0)) { g.fillStyle = yard ? '#0a2428' : PAL.chromeDark; g.fillRect(x + T - 1, y, 1, T); }
         if (open(0, 1)) { g.fillStyle = yard ? '#1a6060' : PAL.magentaDim; g.fillRect(x, y + T - 1, T, 1); }
       } else if (t === TILE_SPIKE) {
+        // v0.6.1: spikes are deadly — blood-red blades with a glowing red base so they read as danger
+        g.fillStyle = 'rgba(255,32,64,0.22)'; g.fillRect(x, y + 6, T, T - 6);
+        g.fillStyle = '#5a0a14'; g.fillRect(x, y + T - 3, T, 3);
         for (let i = 0; i < 3; i++) {
           const sx = x + i * 8;
-          g.fillStyle = PAL.chromeDark; g.beginPath(); g.moveTo(sx, y + T); g.lineTo(sx + 4, y + 9); g.lineTo(sx + 8, y + T); g.fill();
-          g.fillStyle = PAL.chrome; g.beginPath(); g.moveTo(sx + 2, y + T); g.lineTo(sx + 4, y + 9); g.lineTo(sx + 5, y + T); g.fill();
-          g.fillStyle = PAL.magenta; g.fillRect(sx + 3, y + 9, 2, 2);
+          g.fillStyle = '#7a0c1c'; g.beginPath(); g.moveTo(sx, y + T); g.lineTo(sx + 4, y + 5); g.lineTo(sx + 8, y + T); g.fill();
+          g.fillStyle = '#ff2a45'; g.beginPath(); g.moveTo(sx + 1.5, y + T); g.lineTo(sx + 4, y + 5); g.lineTo(sx + 5.5, y + T); g.fill();
+          g.fillStyle = '#ffd0d6'; g.beginPath(); g.moveTo(sx + 3.2, y + 12); g.lineTo(sx + 4, y + 5); g.lineTo(sx + 4.8, y + 12); g.fill();
         }
       }
     }

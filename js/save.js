@@ -1,13 +1,16 @@
 /** save.js — tiny localStorage persistence (survives Capacitor WebView restarts). */
 const KEY = 'neonOverdriveX.save.v1';
-const DEFAULT = { unlocked: ['blaster'], cleared: {}, bestTime: {}, classId: null };   // classId null => show CLASS SELECT on first launch
+const DEFAULT = { unlocked: ['blaster'], cleared: {}, bestTime: {}, classId: null, chargeShot: false };   // classId null => show CLASS SELECT on first launch
 
 export function loadSave() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return structuredClone(DEFAULT);
     const s = JSON.parse(raw);
-    return { ...structuredClone(DEFAULT), ...s, unlocked: Array.from(new Set(['blaster', ...(s.unlocked || [])])) };
+    const out = { ...structuredClone(DEFAULT), ...s, unlocked: Array.from(new Set(['blaster', ...(s.unlocked || [])])) };
+    // v0.6.1: charged shots are an unlock (hidden capsule in Stage 1). Saves that already beat Ignis keep it.
+    if (s.chargeShot === undefined) out.chargeShot = !!(s.cleared && s.cleared.foundry);
+    return out;
   } catch (e) { return structuredClone(DEFAULT); }
 }
 export function writeSave(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode */ } }

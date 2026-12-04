@@ -36,7 +36,7 @@ export const WEAPONS = [
   { id: 'plasma', name: 'PLASMA LAUNCHER', element: EL.THERMAL, color: '#ff6a2b', energy: 28, cost: 2,
     from: 'ignis', desc: 'Burn damage-over-time. Melts armored barriers.' },
   { id: 'arc', name: 'ARC-LIGHTNING WHIP', element: EL.EMP, color: '#ffe14a', energy: 28, cost: 2,
-    from: 'volt', desc: 'Chains between enemies. Stuns mechanical units.' },
+    from: 'colossus', desc: 'Mid-range lightning bolt (EMP). Chains to up to 3 nearby foes.' },
   { id: 'cryo', name: 'CRYO-SINGULARITY', element: EL.CRYO, color: '#9fe8ff', energy: 28, cost: 3,
     from: 'warden', desc: 'Freezes targets mid-air into temporary ice platforms.' },
 ];

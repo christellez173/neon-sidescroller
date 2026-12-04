@@ -16,6 +16,17 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * Hit-stop, trauma screen shake, haptics, dash afterimages, death/retry from checkpoints, pause, and a procedural neon art style
 
 
+## v0.6.1: Colossus rework, Arc Whip fix, fog, arena platforms, refills, charge unlock, deadly spikes
+* **Scrap Colossus faces the player.** Its source art faces left, but the draw code mirrored it as if it faced right, so it always looked away from you. It now turns toward you on both sides.
+* **Three phases.** Phase 2 (FURNACE UNSEALED) at 50% HP; new **Phase 3 MELTDOWN** at 25% HP with its own transformation beat, a hotter tint and faster tempo (x1.18 / x1.32).
+* **New moves:** ground pound (scrap falls from the ceiling onto marked spots), chain-whip combo (whip, recoil, delayed second whip), leaping body-slam (shockwaves + molten pools), magnet pull (drags you and scrap debris toward it), conveyor-tread grind, overheated core burst (long tell, radial blast), scrap-drone summons (phase 3), grab-and-throw (gold tell). Move choice avoids anything used in the last 3 picks.
+* **Arc-Lightning Whip fixed.** Firing it fell through to a "LOCKED IN SLICE" branch, and the chain-lightning visual referenced `Projectile` without importing it (crash on chain). It is now a mid-range crackling EMP bolt (7 x blaster damage, 2 energy, ~0.6 s flight) that arcs to up to 3 more nearby foes (each jump -25%).
+* **Fog intro:** thick drifting fog with embers rolls in before the Colossus, its silhouette and glowing eyes/core show through, then the fog thins to a light haze for the fight.
+* **Arena platforms:** 3 tiers of catwalks / hanging crates (72 / 144 / 216 px, each step one jump). Floor shockwaves miss airborne / platform players; falling scrap and flame do not.
+* **Secondary-weapon refills:** glowing yellow energy cells placed through both stages (3 in Stage 1, 5 in Stage 2); enemies sometimes drop one (~14% + luck). Equipped special +60% of its max, other unlocked specials +25%.
+* **Charged blaster is an unlock:** a hidden magenta capsule on the Stage 1 secret ledge above the tower climb (beside the data cache). "CHARGE SHOT ACQUIRED", saved. Saves that already beat Ignis get it automatically.
+* **Deadly spikes:** 50% of base max HP (16) x class damage taken per contact, strong knockback up and toward the nearest spike-free side, ignores perfect / lucky dodge and last stand, 0.9 s i-frames, blood-red spike art and a distinct stab sound. The Naked class (18 HP) dies in one hit; Vagabond survives one.
+
 ## v0.6.0: Stage 2 — Slag Yard and Scrap Colossus
 * **Stage 2, SLAG YARD**, unlocks after you clear Neon Foundry (Stage 1 stays playable). Leveling carries over per class.
 * **Setting:** ansimuz *Industrial Night* moonlit factory yard (4-layer parallax) with teal metal walkways, the same Mega Man X highway structure as Stage 1 (quiet opening, then enemies one type at a time, a locked combat zone, then the boss).

@@ -16,6 +16,30 @@ export const center = (e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2 });
 /** Final damage after the elemental matrix. Returns 0 for immunity. */
 export function resolveDamage(kind, base, element) { return Math.round(base * multiplier(kind, element)); }
 
+/** Jagged lightning polyline through `pts` (deterministic per-frame jitter from time). */
+export function drawLightning(ctx, pts, t, alpha = 1) {
+  if (!pts || pts.length < 2) return;
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const n = Math.max(2, Math.min(8, Math.round(len / 14)));
+    for (let k = 1; k < n; k++) {
+      const f = k / n, j = Math.sin(t * 70 + i * 3.1 + k * 7.7) * 5 + Math.sin(t * 113 + k * 2.3) * 2.5;
+      out.push({ x: a.x + dx * f + nx * j, y: a.y + dy * f + ny * j });
+    }
+    out.push(b);
+  }
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, alpha)); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, col] of [[7, 'rgba(255,190,40,0.35)'], [3.5, '#ffe14a'], [1.5, '#ffffff']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(out[0].x, out[0].y);
+    for (let i = 1; i < out.length; i++) ctx.lineTo(out[i].x, out[i].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export class Projectile {
   constructor(o) {
     Object.assign(this, {
@@ -51,7 +75,7 @@ export class Projectile {
       if (melted.length) { game.fx.shake(0.2); }
     }
     if (this.kind === 'wave' && lvl.solidAtPx(this.x + Math.sign(this.vx) * 12, this.y - 10)) { this.alive = false; return; }
-    if (this.kind !== 'wave' && !this.isBeam && lvl.solidAtPx(this.x, this.y)) {
+    if (this.kind !== 'wave' && this.kind !== 'debris' && this.kind !== 'zap' && !this.isBeam && lvl.solidAtPx(this.x, this.y)) {
       this.alive = false;
       if (this.kind === 'mid' || this.kind === 'max') spawnImpact(game.fx, this.x, this.y, this.kind === 'max' ? 2 : 1, this.flick);
       else game.fx.burst(this.x, this.y, this.color, 5, 80, 0.2, 2);
@@ -122,6 +146,23 @@ export class Projectile {
       ctx.fillStyle = '#1a1e24'; ctx.fillRect(-12, 4, 6, 5); ctx.fillRect(6, 4, 6, 5);
       ctx.fillStyle = PAL.fire; ctx.fillRect(8, -4, 5, 3);
       ctx.restore();
+    } else if (this.kind === 'debris') {
+      // rolling scrap chunk dragged by the magnet (floor level)
+      drawGlow(ctx, this.x, this.y, 16, '#ff8a2b', 0.35);
+      ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(t * 6 * (Math.sign(this.vx) || 1));
+      ctx.fillStyle = '#3a3230'; ctx.fillRect(-7, -6, 14, 12);
+      ctx.strokeStyle = '#8a7a6a'; ctx.lineWidth = 1.5; ctx.strokeRect(-7, -6, 14, 12);
+      ctx.fillStyle = '#ff8a2b'; ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+    } else if (this.kind === 'zap') {
+      // visual-only lightning segment (player arc whip trail / chain arcs)
+      drawLightning(ctx, this.pts, t, this.life / (this.maxLife || 0.25));
+    } else if (this.kind === 'arc') {
+      // Arc-Lightning Whip head: crackling bolt with a jagged tail
+      const dir = Math.sign(this.vx) || 1;
+      drawLightning(ctx, [{ x: this.x - dir * 46, y: this.y }, { x: this.x - dir * 30, y: this.y + Math.sin(t * 60) * 6 }, { x: this.x - dir * 15, y: this.y - Math.sin(t * 50) * 5 }, { x: this.x, y: this.y }], t, 1);
+      drawGlow(ctx, this.x, this.y, 20, '#ffe14a', 0.9);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(this.x, this.y, 3.5, 0, Math.PI * 2); ctx.fill();
     } else if (this.kind === 'flame') {
       drawGlow(ctx, this.x, this.y, this.r * 1.6, PAL.hot, 0.85);
       ctx.fillStyle = PAL.fire; ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2); ctx.fill();

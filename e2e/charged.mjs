@@ -14,7 +14,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 async function run(CLS, { gif } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
-  await page.addInitScript((id) => { try { localStorage.setItem('neonOverdriveX.save.v1', JSON.stringify({ classId: id })); } catch (e) {} }, CLS);
+  await page.addInitScript((id) => { try { localStorage.setItem('neonOverdriveX.save.v1', JSON.stringify({ classId: id, chargeShot: true })); } catch (e) {} }, CLS);
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
