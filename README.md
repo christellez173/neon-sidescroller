@@ -17,6 +17,12 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 
 
 
+## v0.6.3: Option C hybrid music
+* The adaptive music director is unchanged, but the cues are now **Option C**: gothic orchestral strings with *Darkest Child* as a recurring leitmotif. Stage 1 opens with *Classic Horror 1* and states the *Darkest Child* hook mid-stage. Stage 2 uses the official *Darkest Child var A* arrangement so the stages don't sound the same. Near the boss gate the music drops to *Ossuary 6 - Air*, then the boss fight returns to the *Darkest Child* climax, and the ending of that track is the victory sting.
+* Kevin MacLeod, CC BY 4.0. Credit lines are in `CREDITS.md` and the in-game Credits screen. The unused Option A tracks were removed from the APK.
+* e2e: `e2e/music.mjs` (same state machine). Demo: `screenshots-review/v063/music-transitions.webm`.
+* APK: GitHub Releases on the `v0.6.3` tag.
+
 ## v0.6.2: Adaptive string-orchestra music
 * **Kevin MacLeod** string orchestra (CC BY 4.0) plays in both stages over Web Audio, unlocked on the first tap. Stage 1 and Stage 2 use different start/build tracks so they don't sound the same.
 * The cue **builds with your progress** (sparse start → a mid-stage blend → the intense build), **drops to an eerie near-silent approach** at the boss gate (and stays there through the Stage 2 fog), then swells into **battle music** as the name bar lands. Phase 2 / MELTDOWN lift the battle mix; **GREAT FOE VANQUISHED** cuts to a resolve sting.

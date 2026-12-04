@@ -9,16 +9,25 @@ OUT = Path("/workspace/sidescroller/assets/music")
 SR = 44100
 XFADE = 0.8
 
+# Option C — hybrid gothic orchestra (Kevin MacLeod, CC BY 4.0).
+# Darkest Child is the leitmotif: mid-stage states the hook, the boss returns to its climax.
+# Stage 2 uses Darkest Child var A (official alternate arrangement) so the stages are not identical.
 CUES = [
     # name, source file, start, end (end is exclusive, before loop trim)
-    ("foundry-start", "Distant_Tension.mp3", 2.0, 48.0),
-    ("foundry-build", "Constancy_Part_Two.mp3", 2.0, 58.0),
-    ("yard-start", "Dark_Fog.mp3", 4.0, 52.0),
-    ("yard-build", "The_Escalation.mp3", 185.0, 245.0),
-    ("approach", "Ghost_Processional.mp3", 1.0, 40.0),
-    ("battle", "Final_Battle_of_the_Dark_Wizards.mp3", 108.0, 168.0),
-    ("victory", "Final_Battle_of_the_Dark_Wizards.mp3", 258.0, 271.4),
+    ("foundry-start", "Classic_Horror_1.mp3", 1.0, 49.0),          # sparse stabs + uneasy bed
+    ("foundry-build", "Darkest_Child.mp3", 32.0, 90.0),            # the hook (preview 0:32)
+    ("yard-start", "Darkest_Child_var_A.mp3", 2.0, 50.0),          # same theme, quieter alternate scoring
+    ("yard-build", "Darkest_Child_var_A.mp3", 138.0, 190.0),       # later, fuller var A
+    ("approach", "Ossuary_6_-_Air.mp3", 1.0, 41.0),                # near-silent air
+    ("battle", "Darkest_Child.mp3", 174.0, 232.0),                 # climax (preview 3:08), incl. lift
+    ("victory", "Darkest_Child.mp3", 226.0, 238.6),                # natural ending fade
 ]
+TITLE = {
+    "Classic_Horror_1.mp3": "Classic Horror 1",
+    "Darkest_Child.mp3": "Darkest Child",
+    "Darkest_Child_var_A.mp3": "Darkest Child var A",
+    "Ossuary_6_-_Air.mp3": "Ossuary 6 - Air",
+}
 
 def load(path, start, dur):
     raw = tempfile.NamedTemporaryFile(suffix=".f32", delete=False)
@@ -99,7 +108,7 @@ def main():
             "file": f"assets/music/{name}.m4a",
             "loop": loop,
             "duration": round(dur, 3),
-            "source": src.replace("_", " ").replace(".mp3", ""),
+            "source": TITLE.get(src, src.replace("_", " ").replace(".mp3", "")),
             "excerpt": [t0, t1],
             "bytes": size,
         }

@@ -1,13 +1,13 @@
 // Adaptive music state machine: start → blend → build → approach → boss → victory, plus pause duck / mute / Stage 2 start cue.
 // Usage: python3 -m http.server 8765 &   node e2e/music.mjs
-//        RECORD=1 node e2e/music.mjs     also writes screenshots-review/v062/music-transitions.webm
+//        RECORD=1 node e2e/music.mjs     also writes screenshots-review/v063/music-transitions.webm
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const PORT = process.env.PORT || 8765;
-const OUT = process.env.OUT || '/workspace/sidescroller/screenshots-review/v062';
+const OUT = process.env.OUT || '/workspace/sidescroller/screenshots-review/v063';
 const RECORD = process.env.RECORD === '1' || process.argv.includes('--video');
 mkdirSync(OUT, { recursive: true });
 
@@ -81,15 +81,15 @@ const SAVE = { classId: 'vagabond', cleared: { foundry: true, yard: true }, unlo
   results.start = { ...start, pass: start.mode === 'start' && start.cues.some((c) => c.includes('foundry-start')), errs: [...errs] };
 
   const blendX = ginfo.trigger * 0.40;
-  const blend = await place(page, { x: blendX, banner: 'MUSIC  //  BUILDING', title: 'Constancy Part Two (blend)' });
+  const blend = await place(page, { x: blendX, banner: 'MUSIC  //  BUILDING', title: 'Darkest Child (blend)' });
   results.blend = { ...blend, x: blendX, pass: blend.mode === 'blend' };
 
   const buildX = ginfo.trigger * 0.62;
-  const build = await place(page, { x: buildX, banner: 'MUSIC  //  BUILD', title: 'Constancy Part Two' });
+  const build = await place(page, { x: buildX, banner: 'MUSIC  //  BUILD', title: 'Darkest Child' });
   results.build = { ...build, x: buildX, pass: build.mode === 'build' };
 
   const approachX = 407 * T; // after combat zone, before gate
-  const approach = await place(page, { x: approachX, banner: 'MUSIC  //  APPROACH', title: 'Ghost Processional' });
+  const approach = await place(page, { x: approachX, banner: 'MUSIC  //  APPROACH', title: 'Ossuary 6 - Air' });
   results.approach = { ...approach, x: approachX, pass: approach.mode === 'approach' && approach.cues.includes('approach') };
 
   // pause duck
@@ -105,7 +105,7 @@ const SAVE = { classId: 'vagabond', cleared: { foundry: true, yard: true }, unlo
   await page.evaluate(() => {
     const g = NOX.scene, p = g.player;
     p.x = g.level.arena.trigger + 20; p.y = g.level.spawn.y; p.alive = true; p.hp = 999; p.iframes = 99;
-    g.banner('MUSIC  //  BOSS ARRIVES', 'Final Battle of the Dark Wizards', '#ff2bd6', 2.4);
+    g.banner('MUSIC  //  BOSS ARRIVES', 'Darkest Child — climax', '#ff2bd6', 2.4);
   });
   await page.waitForTimeout(2800); // Ignis: battle cue starts ~1.2s into intro
   const battle = await state(page);

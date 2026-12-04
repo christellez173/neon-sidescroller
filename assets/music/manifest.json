@@ -4,79 +4,79 @@
     "foundry-start": {
       "file": "assets/music/foundry-start.m4a",
       "loop": true,
-      "duration": 45.2,
-      "source": "Distant Tension",
+      "duration": 47.2,
+      "source": "Classic Horror 1",
       "excerpt": [
-        2.0,
-        48.0
+        1.0,
+        49.0
       ],
-      "bytes": 538201
+      "bytes": 576683
     },
     "foundry-build": {
       "file": "assets/music/foundry-build.m4a",
       "loop": true,
-      "duration": 55.2,
-      "source": "Constancy Part Two",
+      "duration": 57.2,
+      "source": "Darkest Child",
       "excerpt": [
-        2.0,
-        58.0
+        32.0,
+        90.0
       ],
-      "bytes": 674289
+      "bytes": 698652
     },
     "yard-start": {
       "file": "assets/music/yard-start.m4a",
       "loop": true,
       "duration": 47.2,
-      "source": "Dark Fog",
+      "source": "Darkest Child var A",
       "excerpt": [
-        4.0,
-        52.0
+        2.0,
+        50.0
       ],
-      "bytes": 577993
+      "bytes": 576391
     },
     "yard-build": {
       "file": "assets/music/yard-build.m4a",
       "loop": true,
-      "duration": 59.2,
-      "source": "The Escalation",
+      "duration": 51.2,
+      "source": "Darkest Child var A",
       "excerpt": [
-        185.0,
-        245.0
+        138.0,
+        190.0
       ],
-      "bytes": 727285
+      "bytes": 625178
     },
     "approach": {
       "file": "assets/music/approach.m4a",
       "loop": true,
-      "duration": 38.2,
-      "source": "Ghost Processional",
+      "duration": 39.2,
+      "source": "Ossuary 6 - Air",
       "excerpt": [
         1.0,
-        40.0
+        41.0
       ],
-      "bytes": 467232
+      "bytes": 479868
     },
     "battle": {
       "file": "assets/music/battle.m4a",
       "loop": true,
-      "duration": 59.2,
-      "source": "Final Battle of the Dark Wizards",
+      "duration": 57.2,
+      "source": "Darkest Child",
       "excerpt": [
-        108.0,
-        168.0
+        174.0,
+        232.0
       ],
-      "bytes": 727072
+      "bytes": 698703
     },
     "victory": {
       "file": "assets/music/victory.m4a",
       "loop": false,
-      "duration": 13.4,
-      "source": "Final Battle of the Dark Wizards",
+      "duration": 12.6,
+      "source": "Darkest Child",
       "excerpt": [
-        258.0,
-        271.4
+        226.0,
+        238.6
       ],
-      "bytes": 155291
+      "bytes": 149965
     }
   }
 }

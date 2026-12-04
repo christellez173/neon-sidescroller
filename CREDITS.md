@@ -61,27 +61,26 @@ The three class atlases (`assets/sprites/{halberd,samurai,knight}/`) are rebuilt
   License: **CC0 / public domain** (per the pack's `license.txt`). Credit given here anyway. Used: the four seamless layers (sky, far buildings, mid buildings, foreground scaffolding), scaled 2x nearest-neighbour into `assets/bg/yard/`.
 * **Scrap Colossus** is an **original** boss sprite for this game (concept art posed and pixelised, then part-rigged for idle / walk / attacks / phase-2 open-core / death). No third-party character pack.
 
-## Music (v0.6.2)
+## Music (v0.6.3)
 
-Adaptive stage music (string orchestra). All tracks by **Kevin MacLeod** (incompetech.com), licensed under **Creative Commons: By Attribution 4.0 License**
+Adaptive stage music, Option C hybrid (gothic orchestra with a recurring leitmotif). All tracks by **Kevin MacLeod** (incompetech.com), licensed under **Creative Commons: By Attribution 4.0 License**
 http://creativecommons.org/licenses/by/4.0/
 
-Exact credit lines:
+Exact credit lines for the tracks now used:
 
-> "Distant Tension" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
-> "Constancy Part Two" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
-> "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
-> "The Escalation" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
-> "Ghost Processional" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
-> "Final Battle of the Dark Wizards" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Classic Horror 1" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Darkest Child" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Ossuary 6 - Air" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
 
 Used in-game (looped AAC excerpts in `assets/music/`, packed by `tools/encode-music.py`):
 
-* Stage 1 (Neon Foundry) start — *Distant Tension*
-* Stage 1 mid / build — *Constancy Part Two*
-* Stage 2 (Slag Yard) start — *Dark Fog*
-* Stage 2 mid / build — *The Escalation*
-* Boss approach (both stages) — *Ghost Processional*
-* Boss battle and victory sting (both stages) — *Final Battle of the Dark Wizards*
+* Stage 1 (Neon Foundry) start — *Classic Horror 1*
+* Stage 1 mid / build — *Darkest Child* (the hook)
+* Stage 2 (Slag Yard) start — *Darkest Child var A* (official alternate arrangement of the same work)
+* Stage 2 mid / build — *Darkest Child var A* (later, fuller section)
+* Boss approach (both stages) — *Ossuary 6 - Air*
+* Boss battle and victory sting (both stages) — *Darkest Child* (climax / ending)
+
+*Darkest Child* is the leitmotif: mid-stage states the theme, and the boss fight returns to it at a louder climax. v0.6.2 shipped Option A (Distant Tension, Constancy Part Two, Dark Fog, The Escalation, Ghost Processional, Final Battle of the Dark Wizards); those cues were replaced in this release and are no longer in the build.
 
 The full original MP3s are **not** redistributed; only the encoded loops the game plays are included. The same credit lines also appear on the in-game Credits screen (CREDITS on stage select).

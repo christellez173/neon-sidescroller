@@ -335,3 +335,7 @@ Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed 
 * Cue map (AAC 96 kbps stereo loops in `assets/music/`, built by `tools/encode-music.py` with 0.8 s overlap-add loop points): Foundry start *Distant Tension*, Foundry build *Constancy Part Two*, Yard start *Dark Fog*, Yard build *The Escalation*, shared approach *Ghost Processional*, shared battle + victory sting *Final Battle of the Dark Wizards*. All Kevin MacLeod, CC BY 4.0 — credit lines in `CREDITS.md` and `js/credits.js`.
 * Settings: `save.musicVolume` (default 0.7) and `save.musicMuted`, edited from the pause menu. First user gesture calls `unlockAudio()` then `music.preload()`.
 * e2e: `e2e/music.mjs`.
+
+## 15. v0.6.3: Option C cue swap
+* Same `MusicDirector` state machine as §14 (start → blend → build → approach → battle → victory, pause/death duck, saved volume/mute, phase gain lift). Only the encoded cues in `assets/music/` changed (`tools/encode-music.py`).
+* Cue map: Foundry start *Classic Horror 1*, Foundry build *Darkest Child* (hook at 0:32), Yard start *Darkest Child var A*, Yard build later *var A*, shared approach *Ossuary 6 - Air*, shared battle *Darkest Child* climax (from 2:54) and victory sting from its ending. All Kevin MacLeod, CC BY 4.0. Option A loops were removed from the build.

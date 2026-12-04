@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync, statSync, unlinkSync } from 'node:fs';
 
 const PORT = process.env.PORT || 8765;
-const OUT = process.env.OUT || '/workspace/sidescroller/screenshots-review/v062';
+const OUT = process.env.OUT || '/workspace/sidescroller/screenshots-review/v063';
 mkdirSync(OUT, { recursive: true });
 
 function ff(...args) {
@@ -80,26 +80,26 @@ const T = 24;
 const trigger = await page.evaluate(() => NOX.scene.level.arena.trigger);
 
 // Exact section lengths — keep in sync with the soundtrack bed below.
-await place(14 * T, 'LEVEL START', 'Distant Tension — sparse strings');
+await place(14 * T, 'LEVEL START', 'Classic Horror 1 — sparse strings');
 await page.screenshot({ path: `${OUT}/start.png` });
 await page.waitForTimeout(3500);
 
-await place(trigger * 0.40, 'THE BUILD BEGINS', 'Crossfade into Constancy Part Two');
+await place(trigger * 0.40, 'THE BUILD BEGINS', 'Crossfade into Darkest Child');
 await page.screenshot({ path: `${OUT}/blend.png` });
 await page.waitForTimeout(3500);
 
-await place(trigger * 0.62, 'MID-STAGE', 'Constancy Part Two');
+await place(trigger * 0.62, 'MID-STAGE', 'Darkest Child — the hook');
 await page.screenshot({ path: `${OUT}/build.png` });
 await page.waitForTimeout(3500);
 
-await place(407 * T, 'BOSS APPROACH', 'Ghost Processional — eerie and nearly silent', '#c9d3e6');
+await place(407 * T, 'BOSS APPROACH', 'Ossuary 6 - Air — eerie and nearly silent', '#c9d3e6');
 await page.screenshot({ path: `${OUT}/approach.png` });
 await page.waitForTimeout(4000);
 
 await page.evaluate(() => {
   const g = NOX.scene, p = g.player;
   p.x = g.level.arena.trigger + 20; p.y = g.level.spawn.y; p.alive = true; p.hp = 999; p.iframes = 99;
-  g.banner('BOSS ARRIVES', 'Final Battle of the Dark Wizards', '#ff2bd6', 3);
+  g.banner('BOSS ARRIVES', 'Darkest Child — climax', '#ff2bd6', 3);
 });
 await page.waitForTimeout(2800);
 await page.screenshot({ path: `${OUT}/battle.png` });
@@ -110,7 +110,7 @@ await page.evaluate(() => {
   if (g.sub === 'bossIntro') { g.sub = 'play'; g.subT = 0; if (g.boss && g.boss.begin) g.boss.begin(); g.bossShown = true; g.bossBarFill = 1; }
   const b = g.boss;
   if (b) { b.hp = 0; b.state = 'dying'; b.dyingT = 1.6; b.alive = true; }
-  g.banner('GREAT FOE VANQUISHED', 'Victory sting — Final Battle ending', '#ffe14a', 4);
+  g.banner('GREAT FOE VANQUISHED', 'Victory sting — Darkest Child ending', '#ffe14a', 4);
 });
 await page.waitForTimeout(200);
 await page.screenshot({ path: `${OUT}/vanquished.png` });
