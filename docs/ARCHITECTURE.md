@@ -328,3 +328,10 @@ Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed 
 * **Arena platforms:** solid tiles in `buildYard` at rows 18, 15, 12.
 * **Pickups:** `energy` and `chargepart` in `pickups.js`. `save.chargeShot` gates charge accumulation (`Player.canCharge`); legacy saves with `cleared.foundry` get it in `loadSave`.
 * **Spikes:** `Player.spikeHit` bypasses `hurt()` (no perfect/lucky dodge, no last stand). Damage = round(32 * 0.5 * dmgTaken).
+
+## 14. v0.6.2: Adaptive music (`js/music.js`)
+* Web Audio graph in `js/audio.js`: SFX go through `sfxGain` (0.18); music goes through `musicGain` (slider × 0.55 headroom) then `musicDuck` (pause / hide / death / punch). Both hit the destination, so muting or ducking music never silences SFX.
+* `MusicDirector` (`js/music.js`) keeps two looping voices so start→build is a real gain crossfade, not a cut. Modes: `start` (progress 0–0.28) → `blend` (0.28–0.52, the intermediate ramp) → `build` → `approach` (player x ≳ tile 405, or the boss checkpoint) → `battle` (intro/name bar; Colossus keeps the approach cue through the fog and crossfades around 3.4 s) → `victory` (non-looping sting when `dyingT > 1.5`). Phase 2 / 3 only lift battle gain. Death ducks to ~22%; pause to ~28%; tab hidden to silence. Retry does not restart the director; the next `update` picks the cue from the checkpoint position.
+* Cue map (AAC 96 kbps stereo loops in `assets/music/`, built by `tools/encode-music.py` with 0.8 s overlap-add loop points): Foundry start *Distant Tension*, Foundry build *Constancy Part Two*, Yard start *Dark Fog*, Yard build *The Escalation*, shared approach *Ghost Processional*, shared battle + victory sting *Final Battle of the Dark Wizards*. All Kevin MacLeod, CC BY 4.0 — credit lines in `CREDITS.md` and `js/credits.js`.
+* Settings: `save.musicVolume` (default 0.7) and `save.musicMuted`, edited from the pause menu. First user gesture calls `unlockAudio()` then `music.preload()`.
+* e2e: `e2e/music.mjs`.

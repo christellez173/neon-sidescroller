@@ -1,0 +1,82 @@
+{
+  "sampleRate": 44100,
+  "cues": {
+    "foundry-start": {
+      "file": "assets/music/foundry-start.m4a",
+      "loop": true,
+      "duration": 45.2,
+      "source": "Distant Tension",
+      "excerpt": [
+        2.0,
+        48.0
+      ],
+      "bytes": 538201
+    },
+    "foundry-build": {
+      "file": "assets/music/foundry-build.m4a",
+      "loop": true,
+      "duration": 55.2,
+      "source": "Constancy Part Two",
+      "excerpt": [
+        2.0,
+        58.0
+      ],
+      "bytes": 674289
+    },
+    "yard-start": {
+      "file": "assets/music/yard-start.m4a",
+      "loop": true,
+      "duration": 47.2,
+      "source": "Dark Fog",
+      "excerpt": [
+        4.0,
+        52.0
+      ],
+      "bytes": 577993
+    },
+    "yard-build": {
+      "file": "assets/music/yard-build.m4a",
+      "loop": true,
+      "duration": 59.2,
+      "source": "The Escalation",
+      "excerpt": [
+        185.0,
+        245.0
+      ],
+      "bytes": 727285
+    },
+    "approach": {
+      "file": "assets/music/approach.m4a",
+      "loop": true,
+      "duration": 38.2,
+      "source": "Ghost Processional",
+      "excerpt": [
+        1.0,
+        40.0
+      ],
+      "bytes": 467232
+    },
+    "battle": {
+      "file": "assets/music/battle.m4a",
+      "loop": true,
+      "duration": 59.2,
+      "source": "Final Battle of the Dark Wizards",
+      "excerpt": [
+        108.0,
+        168.0
+      ],
+      "bytes": 727072
+    },
+    "victory": {
+      "file": "assets/music/victory.m4a",
+      "loop": false,
+      "duration": 13.4,
+      "source": "Final Battle of the Dark Wizards",
+      "excerpt": [
+        258.0,
+        271.4
+      ],
+      "bytes": 155291
+    }
+  }
+}

@@ -16,6 +16,15 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 * Hit-stop, trauma screen shake, haptics, dash afterimages, death/retry from checkpoints, pause, and a procedural neon art style
 
 
+
+## v0.6.2: Adaptive string-orchestra music
+* **Kevin MacLeod** string orchestra (CC BY 4.0) plays in both stages over Web Audio, unlocked on the first tap. Stage 1 and Stage 2 use different start/build tracks so they don't sound the same.
+* The cue **builds with your progress** (sparse start → a mid-stage blend → the intense build), **drops to an eerie near-silent approach** at the boss gate (and stays there through the Stage 2 fog), then swells into **battle music** as the name bar lands. Phase 2 / MELTDOWN lift the battle mix; **GREAT FOE VANQUISHED** cuts to a resolve sting.
+* Death ducks the music and a retry restarts the cue that matches your checkpoint. The pause menu **ducks** the music and has a **volume slider + mute**, saved. SFX stay audible over the music.
+* In-game **CREDITS** button on stage select, plus the exact credit lines in `CREDITS.md`.
+* e2e: `e2e/music.mjs` walks the state machine (start → build → approach → boss → victory).
+* APK: GitHub Releases on the `v0.6.2` tag.
+
 ## v0.6.1: Colossus rework, Arc Whip fix, fog, arena platforms, refills, charge unlock, deadly spikes
 * **Scrap Colossus faces the player.** Its source art faces left, but the draw code mirrored it as if it faced right, so it always looked away from you. It now turns toward you on both sides.
 * **Three phases.** Phase 2 (FURNACE UNSEALED) at 50% HP; new **Phase 3 MELTDOWN** at 25% HP with its own transformation beat, a hotter tint and faster tempo (x1.18 / x1.32).

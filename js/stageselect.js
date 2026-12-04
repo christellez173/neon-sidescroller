@@ -8,6 +8,7 @@ import { drawSprite } from './esprites.js';
 import { resetSave } from './save.js';
 import { sfx } from './audio.js';
 import { classById } from './classes.js';
+import * as music from './music.js';
 
 export class StageSelectScene {
   constructor(app) { this.app = app; this.input = app.input; this.sel = 0; this.t = 0; this.toast = null; this.cards = []; this.resetConfirm = 0; }
@@ -16,6 +17,7 @@ export class StageSelectScene {
     const cw = Math.min(210, (W - 60) / 3), gap = 12, total = cw * 3 + gap * 2, x0 = (W - total) / 2;
     this.cards = STAGES.map((s, i) => ({ s, x: x0 + i * (cw + gap), y: 92, w: cw, h: 168 }));
     this.resetBtn = { x: W - 100, y: 330, w: 88, h: 20 };
+    this.creditsBtn = { x: W - 200, y: 330, w: 88, h: 20 };
     this.classBtn = { x: 12, y: 10, w: 150, h: 24 };
   }
   update(dt) {
@@ -27,6 +29,8 @@ export class StageSelectScene {
       const v = this.app.toVirtual(tap);
       const cb = this.classBtn;
       if (v.x > cb.x && v.x < cb.x + cb.w && v.y > cb.y && v.y < cb.y + cb.h) { this.app.toClassSelect(true); continue; }
+      const cr = this.creditsBtn;
+      if (v.x > cr.x && v.x < cr.x + cr.w && v.y > cr.y && v.y < cr.y + cr.h) { this.app.toCredits(); continue; }
       const b = this.resetBtn;
       if (v.x > b.x && v.x < b.x + b.w && v.y > b.y && v.y < b.y + b.h) { this._reset(); continue; }
       this.cards.forEach((c, i) => { if (v.x > c.x && v.x < c.x + c.w && v.y > c.y && v.y < c.y + c.h) { this.sel = i; this._choose(); } });
@@ -39,7 +43,7 @@ export class StageSelectScene {
     }
   }
   _reset() {
-    if (this.resetConfirm > 0) { this.app.save = resetSave(); this.toast = { text: 'SAVE DATA RESET', t: 1.6 }; this.resetConfirm = 0; }
+    if (this.resetConfirm > 0) { this.app.save = resetSave(); music.applySettings(this.app.save); this.toast = { text: 'SAVE DATA RESET', t: 1.6 }; this.resetConfirm = 0; }
     else { this.resetConfirm = 2; this.toast = { text: 'TAP RESET AGAIN TO CONFIRM', t: 2 }; }
   }
   _choose() {
@@ -98,6 +102,9 @@ export class StageSelectScene {
     ctx.fillStyle = 'rgba(14,16,34,0.92)'; ctx.fillRect(cb.x, cb.y, cb.w, cb.h); ctx.strokeStyle = cl.color; ctx.lineWidth = 1.5; ctx.strokeRect(cb.x + 0.5, cb.y + 0.5, cb.w - 1, cb.h - 1);
     ctx.textAlign = 'left'; ctx.font = 'bold 8px monospace'; ctx.fillStyle = PAL.chromeDark; ctx.fillText('CLASS (TAP TO CHANGE)', cb.x + 6, cb.y + 9);
     ctx.font = 'bold 10px monospace'; ctx.fillStyle = cl.color; ctx.fillText(cl.name + ' \u25B8', cb.x + 6, cb.y + 20); ctx.textAlign = 'center';
+    const cr = this.creditsBtn;
+    ctx.strokeStyle = PAL.slate3; ctx.strokeRect(cr.x + 0.5, cr.y + 0.5, cr.w, cr.h);
+    ctx.fillStyle = PAL.chrome; ctx.font = '8px monospace'; ctx.fillText('CREDITS', cr.x + cr.w / 2, cr.y + 13);
     const b = this.resetBtn;
     ctx.strokeStyle = this.resetConfirm > 0 ? PAL.danger : PAL.slate3; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
     ctx.fillStyle = this.resetConfirm > 0 ? PAL.danger : PAL.chromeDark; ctx.font = '8px monospace'; ctx.fillText('RESET SAVE', b.x + b.w / 2, b.y + 13);

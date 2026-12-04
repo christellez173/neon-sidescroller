@@ -60,3 +60,28 @@ The three class atlases (`assets/sprites/{halberd,samurai,knight}/`) are rebuilt
 * **Industrial Night** parallax background by **ansimuz** (Luis Zuno). Packed from the OpenGameArt "Industrial Night - Parallax Background" set (layers only).
   License: **CC0 / public domain** (per the pack's `license.txt`). Credit given here anyway. Used: the four seamless layers (sky, far buildings, mid buildings, foreground scaffolding), scaled 2x nearest-neighbour into `assets/bg/yard/`.
 * **Scrap Colossus** is an **original** boss sprite for this game (concept art posed and pixelised, then part-rigged for idle / walk / attacks / phase-2 open-core / death). No third-party character pack.
+
+## Music (v0.6.2)
+
+Adaptive stage music (string orchestra). All tracks by **Kevin MacLeod** (incompetech.com), licensed under **Creative Commons: By Attribution 4.0 License**
+http://creativecommons.org/licenses/by/4.0/
+
+Exact credit lines:
+
+> "Distant Tension" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Constancy Part Two" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "The Escalation" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Ghost Processional" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+> "Final Battle of the Dark Wizards" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+
+Used in-game (looped AAC excerpts in `assets/music/`, packed by `tools/encode-music.py`):
+
+* Stage 1 (Neon Foundry) start — *Distant Tension*
+* Stage 1 mid / build — *Constancy Part Two*
+* Stage 2 (Slag Yard) start — *Dark Fog*
+* Stage 2 mid / build — *The Escalation*
+* Boss approach (both stages) — *Ghost Processional*
+* Boss battle and victory sting (both stages) — *Final Battle of the Dark Wizards*
+
+The full original MP3s are **not** redistributed; only the encoded loops the game plays are included. The same credit lines also appear on the in-game Credits screen (CREDITS on stage select).

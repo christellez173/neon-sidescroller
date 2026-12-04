@@ -8,6 +8,8 @@ import { loadSave } from './save.js';
 import { GameScene } from './game.js';
 import { StageSelectScene } from './stageselect.js';
 import { unlockAudio } from './audio.js';
+import * as music from './music.js';
+import { CreditsScene } from './credits.js';
 import { loadSprite } from './sprites.js';
 import { loadBeamVfx } from './beamvfx.js';
 import { loadAtlas } from './esprites.js';
@@ -20,6 +22,8 @@ class App {
     this.ctx = this.canvas.getContext('2d', { alpha: false, desynchronized: true });
     this.input = new Input(this.canvas);
     this.save = loadSave();
+    this.music = music;
+    music.applySettings(this.save);
     this.viewW = 640; this.scale = 1; this.dpr = 1;
     this.input.onAnyGesture = () => this._gesture();
     window.addEventListener('resize', () => this.resize());
@@ -37,6 +41,8 @@ class App {
   }
   _gesture() {
     unlockAudio();
+    music.applySettings(this.save);
+    music.preload();
     if (this._fsTried || !this.input.touchVisible) return;
     this._fsTried = true;
     const el = document.documentElement;
@@ -54,9 +60,15 @@ class App {
     this.ctx.imageSmoothingEnabled = false;
   }
   toVirtual(p) { return { x: p.x / this.scale, y: p.y / this.scale }; }
-  setScene(s) { this.scene = s; s.enter && s.enter(); }
+  setScene(s) {
+    const leaving = this.scene && this.scene instanceof GameScene;
+    const entering = s instanceof GameScene;
+    if (leaving && !entering) music.stop();
+    this.scene = s; s.enter && s.enter();
+  }
   toClassSelect(canBack = true) { this.setScene(new ClassSelectScene(this, canBack)); }
   toStageSelect() { this.setScene(new StageSelectScene(this)); }
+  toCredits() { this.setScene(new CreditsScene(this)); }
   startStage(id, opts = {}) { this.setScene(new GameScene(this, { ...opts, stage: id })); }
 
   frame(now) {

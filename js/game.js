@@ -20,6 +20,7 @@ import { spawnImpact, drawVfxAnims } from './beamvfx.js';
 import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, drawLevelUp, WHEEL_SLOTS } from './hud.js';
 import { writeSave } from './save.js';
 import { sfx } from './audio.js';
+import * as music from './music.js';
 
 export class GameScene {
   constructor(app, opts = {}) {
@@ -42,7 +43,7 @@ export class GameScene {
     const n = String(STAGES.indexOf(this.spec) + 1).padStart(2, '0');
     this.banner(`STAGE ${n} // ${this.spec.name}`, this.spec.blurb || this.spec.boss, this.spec.color || PAL.cyan);
   }
-  enter() { this.input.mode = 'game'; }
+  enter() { this.input.mode = 'game'; music.startStage(this.stageId); }
   get inputLocked() { return this.sub !== 'play' || (this.boss && this.boss.state === 'dying'); }
 
   _buildActors() {
@@ -67,7 +68,8 @@ export class GameScene {
     if (this.bannerData) { this.bannerData.t -= dt; if (this.bannerData.t <= 0) this.bannerData = null; }
     this.input.update(dt);
     this.keys = this.input.takeKeyEdges(); this.taps = this.input.takeTaps();
-    if (this.input.pressed.pause && (this.sub === 'play' || this.sub === 'paused')) { this.sub = this.sub === 'paused' ? 'play' : 'paused'; this.input.mode = this.sub === 'paused' ? 'menu' : 'game'; this.input.releaseAll(); return; }
+    if (this.input.pressed.pause && (this.sub === 'play' || this.sub === 'paused')) { this.sub = this.sub === 'paused' ? 'play' : 'paused'; this.input.mode = this.sub === 'paused' ? 'menu' : 'game'; this.input.releaseAll(); }
+    music.update(this);
     if (this.sub === 'paused') return this._updatePause();
     if (frozen) { this.fx.hitstop -= dt; return; }
     this.subT += dt;
@@ -122,13 +124,28 @@ export class GameScene {
   }
 
   _updatePause() {
-    const keys = this.keys;
+    const keys = this.keys, W = this.app.viewW;
+    const sl = this._musicSlider(W);
     for (const t of this.taps) {
       const v = this.app.toVirtual(t);
-      if (Math.abs(v.y - 190) < 18) { this.sub = 'play'; this.input.mode = 'game'; }
-      else if (Math.abs(v.y - 230) < 18) this.app.toStageSelect();
+      if (Math.abs(v.y - 150) < 18 && Math.abs(v.x - W / 2) < 90) { this.sub = 'play'; this.input.mode = 'game'; }
+      else if (Math.abs(v.y - 184) < 18 && Math.abs(v.x - W / 2) < 90) this.app.toStageSelect();
+      else if (v.x > sl.x && v.x < sl.x + sl.w && v.y > sl.y - 14 && v.y < sl.y + sl.h + 14) this._setMusicVol((v.x - sl.x) / sl.w);
+      else if (Math.abs(v.y - 268) < 16 && Math.abs(v.x - W / 2) < 80) this._toggleMusicMute();
     }
     if (keys.includes('confirm')) { this.sub = 'play'; this.input.mode = 'game'; }
+    if (keys.includes('left')) this._setMusicVol(this.save.musicVolume - 0.1);
+    if (keys.includes('right')) this._setMusicVol(this.save.musicVolume + 0.1);
+    if (keys.includes('swap') || keys.includes('shoot')) this._toggleMusicMute();
+  }
+  _musicSlider(W) { return { x: W / 2 - 120, y: 228, w: 240, h: 10 }; }
+  _setMusicVol(v) {
+    v = Math.max(0, Math.min(1, v));
+    this.save.musicVolume = v; this.save.musicMuted = false;
+    music.setVolume(v); music.setMuted(false); writeSave(this.save);
+  }
+  _toggleMusicMute() {
+    const on = music.toggleMuted(); this.save.musicMuted = on; writeSave(this.save);
   }
 
   /** Tap SWAP = cycle; hold SWAP = open radial wheel (sim paused), aim stick, release to pick. */
@@ -421,10 +438,17 @@ export class GameScene {
     }
     if (this.sub === 'paused') {
       ctx.fillStyle = 'rgba(7,7,15,0.75)'; ctx.fillRect(0, 0, W, 360); ctx.textAlign = 'center';
-      ctx.fillStyle = PAL.cyan; ctx.font = 'bold 24px monospace'; ctx.fillText('PAUSED', W / 2, 140);
-      for (const [y, s] of [[190, 'RESUME'], [230, 'STAGE SELECT']]) {
+      ctx.fillStyle = PAL.cyan; ctx.font = 'bold 24px monospace'; ctx.fillText('PAUSED', W / 2, 110);
+      for (const [y, s] of [[150, 'RESUME'], [184, 'STAGE SELECT']]) {
         ctx.strokeStyle = PAL.chrome; ctx.strokeRect(W / 2 - 80, y - 16, 160, 28); ctx.fillStyle = PAL.white; ctx.font = 'bold 12px monospace'; ctx.fillText(s, W / 2, y + 2);
       }
+      const sl = this._musicSlider(W), vol = this.save.musicVolume ?? 0.7, mut = !!this.save.musicMuted;
+      ctx.fillStyle = PAL.chrome; ctx.font = 'bold 9px monospace'; ctx.fillText(mut ? 'MUSIC  MUTED' : 'MUSIC  ' + Math.round(vol * 100) + '%', W / 2, sl.y - 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(sl.x, sl.y, sl.w, sl.h);
+      ctx.fillStyle = mut ? PAL.chromeDark : PAL.cyan; ctx.fillRect(sl.x, sl.y, sl.w * vol, sl.h);
+      ctx.fillStyle = PAL.white; ctx.beginPath(); ctx.arc(sl.x + sl.w * vol, sl.y + sl.h / 2, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = mut ? PAL.danger : PAL.chrome; ctx.strokeRect(W / 2 - 70, 252, 140, 28);
+      ctx.fillStyle = mut ? PAL.danger : PAL.white; ctx.font = 'bold 11px monospace'; ctx.fillText(mut ? 'UNMUTE MUSIC' : 'MUTE MUSIC', W / 2, 270);
     }
     if (fx.flash > 0) { ctx.globalAlpha = fx.flash; ctx.fillStyle = fx.flashColor; ctx.fillRect(0, 0, W, 360); ctx.globalAlpha = 1; }
   }
