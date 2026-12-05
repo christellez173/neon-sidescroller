@@ -17,6 +17,17 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 
 
 
+## v0.6.4: Scrap Colossus retune (armored, punish-window boss)
+* **Heavy plating.** The Colossus has 2400 HP (was 800) and takes only 12% / 10% / 8% of normal damage while ARMORED (phase 1/2/3). Hits show RESIST + sparks + a clink, no hit-stop. Armor is only a wall; there are three ways to get damage in.
+* **Perfect-dodge punish.** Every real strike flashes a white DING (and a sound) just before it lands. A dash that *starts inside the window* (0.16 / 0.14 / 0.12 s before the strike) vents the plating: OVERHEAT, 1.6 / 1.35 / 1.15 s at full damage (x1.5 sword on the exposed core, big CRIT flash, steam). Too early or too late just eats the hit. Against the Colossus perfect dodge is deterministic (no 55% luck roll).
+* **Whiffs and recoveries.** A heavy move that misses you leaves an OPEN window at 55% damage; light moves only a brief chance. After each vent the plating RESEALS for 1.2 / 1.5 / 1.8 s. Contact damage is off for 0.7 s after a vent so you can punish safely.
+* **Faster, meaner.** Move tempo x1.10 / 1.30 / 1.50, boss damage x1.35 / 1.55 / 1.8, shorter recoveries, light-move combo chains (20 / 38 / 55%, up to 2 chained in MELTDOWN), delayed strikes (25 / 40 / 50%, hold 0.15-0.50 s) and feints (0 / 15 / 28%). A feint never DINGs.
+* **Presentation.** Heavier entrance (four footfalls, roar, red flash), footstep shake, red eyes (dim in phase 2, blazing in MELTDOWN), a dull core when sealed and a gold/white glow when exposed, plus an ARMORED / ARMOR OPEN / VENTED - PUNISH! label under the boss bar and a first-fight tutorial banner.
+* **Class equaliser.** Sword hits on the exposed core are scaled by min(1.5, sqrt(0.9 / class saberDmg)), so Naked's fists aren't hopeless; the Naked run is still near flawless-only.
+* Tuning lives in `COLOSSUS_TUNING` (`js/soulsboss.js`). Arena platforms, fog and the music director are unchanged.
+* e2e: `e2e/v064.mjs` (assertions), `e2e/bosssim.mjs` + `e2e/colossusbot.js` (time-to-kill / damage-taken sim; results in `e2e/results/`), `e2e/v064video.mjs` (demo). Demo: `screenshots-review/v064/colossus-v064-demo.webm`.
+* APK: GitHub Releases on the `v0.6.4` tag.
+
 ## v0.6.3: Option C hybrid music
 * The adaptive music director is unchanged, but the cues are now **Option C**: gothic orchestral strings with *Darkest Child* as a recurring leitmotif. Stage 1 opens with *Classic Horror 1* and states the *Darkest Child* hook mid-stage. Stage 2 uses the official *Darkest Child var A* arrangement so the stages don't sound the same. Near the boss gate the music drops to *Ossuary 6 - Air*, then the boss fight returns to the *Darkest Child* climax, and the ending of that track is the victory sting.
 * Kevin MacLeod, CC BY 4.0. Credit lines are in `CREDITS.md` and the in-game Credits screen. The unused Option A tracks were removed from the APK.

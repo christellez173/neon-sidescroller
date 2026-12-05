@@ -88,6 +88,11 @@ export function drawHUD(ctx, g, W) {
       const pf = sb.stagger > 0 ? 0 : Math.max(0, sb.poise / sb.poiseMax), py = by + (main ? 14 : 11);
       ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx, py, bw * 0.45, 3);
       ctx.fillStyle = sb.stagger > 0 ? (Math.floor(g.runTime * 14) % 2 ? '#fff2b0' : '#ffd24a') : '#c9a23a'; ctx.fillRect(bx, py, bw * 0.45 * (sb.stagger > 0 ? 1 : pf), 3);
+      if (sb.kind === 'colossus' && sb.exposure) {   // armour read-out: SEALED / OPEN / VENTED
+        const ex = sb.exposure();
+        ctx.textAlign = 'left'; ctx.font = 'bold 8px monospace'; ctx.fillStyle = ex === 'vent' ? '#fff2b0' : ex === 'open' ? '#ffb84a' : '#8fa3bf';
+        ctx.fillText(ex === 'vent' ? 'VENTED - PUNISH!' : ex === 'open' ? 'ARMOR OPEN' : 'ARMORED', bx + bw * 0.45 + 6, py + 5);
+      }
     }
   }
   if (g.boss && g.boss.state === 'dying') drawVanquished(ctx, g.boss, W);

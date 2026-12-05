@@ -190,7 +190,7 @@ export class SoulsBoss {
       this.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1 - this.w, this.x));
     }
     // body contact (light) so standing inside the boss isn't free
-    if (this.state === 'fight' && p.alive && this.stagger <= 0 && overlap(this, p)) p.hurt(this.contact, Math.sign(pc.x - c.x) || 1, game);
+    if (this.state === 'fight' && p.alive && this.stagger <= 0 && this.contact > 0 && overlap(this, p)) p.hurt(this.contact, Math.sign(pc.x - c.x) || 1, game);
     for (const m of this.markers) m.t -= dt;
     this.markers = this.markers.filter((m) => m.t > -1);
   }
@@ -409,17 +409,60 @@ Juggernaut.finishHook = () => {};
 // ====================================================================================== SCRAP COLOSSUS
 // Original pixel golem (concept art, part-rigged). Atlas 'colossus', prefixes sc_ / sc2_ (open core).
 const SC = { walk: 38, run: 88 };
+
+/**
+ * SCRAP COLOSSUS v0.6.4 tuning ("terrifying, high damage resistance, perfect timing"). Index 0/1/2 = phase 1/2/3.
+ *  ARMORED (default)  damage taken x (1 - resist): 88 / 90 / 92 % blocked. Hits show RESIST sparks, chip is fractional.
+ *  OPEN               recovery of a WHIFFED heavy move: only openResist (45 %) blocked, for the length of that recovery.
+ *  VENT               a PERFECT DODGE (dash begun <= perfectWin s before a strike lands, or <= perfectLate s after it starts)
+ *                     negates the hit AND vents the boss: full damage x ventMult for ventLen s (shorter each phase).
+ *  CORE               while OPEN/VENT (phase 2+) a hit on the chest core takes another x coreMult.
+ */
+export const COLOSSUS_TUNING = {
+  resist: [0.88, 0.90, 0.92],
+  openResist: 0.45,
+  ventMult: 1.5,
+  coreMult: 1.5,
+  ventLen: [1.6, 1.35, 1.15],        // seconds the armour stays vented after a perfect dodge
+  ventCd: [1.2, 1.5, 1.8],          // seconds after a vent ends before another perfect dodge can vent it again (it re-hardens)
+  perfectWin: [0.16, 0.14, 0.12],   // dash may START this many seconds BEFORE the strike frame (+0.03 on touch)
+  perfectLate: 0.06,                // ...or this long after it
+  cueLead: 0.14,                    // the white "DING" flash + tick fires (perfectWin + cueLead) before the strike
+  nearX: 56, nearY: 24,             // danger zone = strike box grown by this much; you must be in it when the strike starts
+  dmg: [1.35, 1.55, 1.8],           // boss damage multiplier (all melee, shockwaves, slag, flames, contact)
+  tempo: [1.10, 1.30, 1.50],        // global speed (wind-ups, strikes, walk)
+  recLight: [0.65, 0.55, 0.45],     // recovery length x for light moves (fast recoveries)
+  recHeavy: [1.0, 0.9, 0.8],        // recovery length x for heavy moves (the punish window if they whiff)
+  hitCut: 0.4,                      // a heavy that LANDS skips the rest of its recovery after this many s (no free punish for being hit)
+  combo: [0.20, 0.38, 0.55],        // chance a light move chains straight into another (no idle gap, 22 % shorter wind-up)
+  chainMax: [1, 1, 2],
+  delay: [0.25, 0.40, 0.50],        // chance a wind-up is HELD (delayed strike) ...
+  hold: [[0.20, 0.35], [0.20, 0.45], [0.15, 0.50]],   // ... for this many seconds
+  feint: [0.0, 0.15, 0.28],         // chance a feintable move is faked: same wind-up, NO ding, then a real move follows at once
+  equalizeRef: 0.9, equalizeMax: 1.5,   // punish-window damage x min(1.5, sqrt(0.9 / class saberDmg)) for sword/fist hits
+  contact: 2,                       // body-contact damage before the multiplier
+};
+const HEAVY = new Set(['slam', 'double', 'leap', 'burst', 'charge', 'grab', 'gthrow', 'grind', 'breath']);
+const LIGHT_CHAIN = ['sweep', 'whip', 'pound', 'throw', 'slam', 'charge'];
+const FEINTABLE = new Set(['slam', 'sweep', 'charge', 'whip', 'double', 'grind']);
+const DELAYABLE = new Set(['slam', 'sweep', 'grab', 'charge', 'whip', 'double', 'grind', 'leap', 'gthrow']);
+
 export class ScrapColossus extends SoulsBoss {
   constructor(arena, floorY) {
-    super({ kind: 'colossus', name: 'SCRAP COLOSSUS', title: 'SLAG TITAN', pre: 'sc_', pre2: 'sc2_', w: 86, h: 148, scale: 1.7, hp: 800, poise: 120,
+    super({ kind: 'colossus', name: 'SCRAP COLOSSUS', title: 'SLAG TITAN', pre: 'sc_', pre2: 'sc2_', w: 86, h: 148, scale: 1.7, hp: 2400, poise: 1,
       bounds: { x0: arena.x0, x1: arena.x1 }, floorY, x: arena.x1 - 280, xp: 80 });
-    this.phase2Name = 'FURNACE UNSEALED'; this.phase2Sub = 'The chest core is open. Strike it for bonus damage.';
+    this.phase2Name = 'FURNACE UNSEALED'; this.phase2Sub = 'Harder, faster, delayed strikes and feints. Dash into the DING.';
     this.walkSpeed = SC.walk; this.runSpeed = SC.run; this.hotTint = '#ff6a2b'; this.hotAlpha = 0.28;
     this.deathTime = 4.2; this.fadeAt = 2.6; this.deathPulse = 1.2; this.arena = arena; this.idleFps = 6;
     this.AT = 'colossus';
     this.pools = []; this.magnetFx = 0; this.burstFx = 0;
+    this.ventCd = 0; this.resistT = 0; this.critT = 0; this.cueT = 0; this.stepT = 0.4; this.chainN = 0; this.chaining = false; this.taught = false; this.openShown = false;
+    this.stats = { perfect: 0, vents: 0, opens: 0, resisted: 0, resistedDmg: 0, punishDmg: 0, openDmg: 0, feints: 0, chains: 0, holds: 0 };
+    this.poiseMax = 1; this.poise = 1;
   }
-  get speed() { return this.phase === 1 ? 1 : this.phase === 2 ? 1.18 : 1.32; }
+  get speed() { return COLOSSUS_TUNING.tempo[Math.min(2, this.phase - 1)]; }
+  get tun() { return COLOSSUS_TUNING; }
+  get ph() { return Math.min(2, this.phase - 1); }
   get pr() { return this.phase >= 3 ? 'sc3_' : this.phase === 2 ? this.pre2 : this.pre; }
   transAnim() { return this.phase >= 3 ? 'meltdown' : 'transform'; }
   // draw uses atlas 'bosses' by default — override to use the colossus atlas
@@ -435,30 +478,247 @@ export class ScrapColossus extends SoulsBoss {
     // master core is ~66 px above the feet, centred
     return { x: this.x + this.w / 2 - 18, y: feet - 66 * s - 16, w: 36, h: 34 };
   }
-  coreBonus(info) {
-    if (this.phase < 2) return 1;
-    const s = info.source; if (!s) return 1;
-    const hb = (s.w != null) ? s : { x: s.x - 6, y: s.y - 6, w: 12, h: 12 };
-    return overlap(hb, this.coreBox()) ? 1.75 : 1;
+  coreHit(info) {
+    if (this.phase < 2) return false;
+    const src = info.source; if (!src) return false;
+    const hb = (src.w != null) ? src : { x: src.x - 6, y: src.y - 6, w: 12, h: 12 };
+    const cb = this.coreBox();
+    return overlap({ x: hb.x - 4, y: hb.y - 4, w: hb.w + 8, h: hb.h + 8 }, { x: cb.x - 8, y: cb.y - 8, w: cb.w + 16, h: cb.h + 16 });
   }
 
+  // ------------------------------------------------------------------ armour / punish rules (v0.6.4)
+  /** 'vent' (perfect-dodge stagger) | 'open' (whiffed heavy recovering) | 'armor' */
+  exposure() {
+    if (this.state !== 'fight') return 'armor';
+    if (this.stagger > 0) return 'vent';
+    const a = this.act;
+    if (a && a.recovering && a.heavy && !a.landed && !a.perfected && !a.feint) return 'open';
+    return 'armor';
+  }
+  takeHit(info, game) {
+    if (!this.alive || this.state === 'intro' || this.state === 'transform' || this.state === 'dying') return 'immune';
+    const T = this.tun, ph = this.ph, c = center(this);
+    const dmg0 = resolveDamage(this.kind, info.dmg, info.element);
+    if (dmg0 <= 0) { game.fx.text(c.x, this.y - 6, 'ABSORBED', PAL.hot, 9); this.hp = Math.min(this.maxHp, this.hp + 2); return 'immune'; }
+    const ex = this.exposure(), core = this.coreHit(info);
+    const sc = info.source ? { x: info.source.x + (info.source.w || 0) / 2, y: info.source.y + (info.source.h || 0) / 2 } : c;
+    const hx = Math.max(this.x, Math.min(this.x + this.w, sc.x)), hy = Math.max(this.y + 10, Math.min(this.y + this.h - 10, sc.y));
+    const dirTo = info.dir || 1;
+    let mult;
+    if (ex === 'armor') mult = 1 - T.resist[ph];
+    else if (ex === 'open') mult = (1 - T.openResist) * (core ? T.coreMult : 1);
+    else mult = T.ventMult * (core ? T.coreMult : 1);
+    // class equaliser: light-hitting sword/fist classes get up to x1.5 inside punish windows (saberDmg 0.45 -> x1.41), so every class needs a similar number of punishes
+    if (ex !== 'armor' && info.isSword && info.source && info.source.st && info.source.st.saberDmg) mult *= Math.min(T.equalizeMax, Math.max(1, Math.sqrt(T.equalizeRef / info.source.st.saberDmg)));
+    const dmg = dmg0 * mult;
+    this.hp -= dmg; this.flash = ex === 'armor' ? 0.03 : 0.1; this.noHitT = 0;
+    if (dmg0 > info.dmg) { game.fx.text(c.x, this.y - 8, 'WEAKNESS!', PAL.ice, 10); }
+    if (ex === 'armor') {
+      this.stats.resisted++; this.stats.resistedDmg += dmg;
+      game.fx.sparks(hx, hy, -dirTo, '#cfd8e6', 4); game.fx.spawn(hx, hy, -dirTo * 60, -40, 0.18, '#ffffff', 2, 0, true);
+      if (this.resistT <= 0) { this.resistT = 0.28; game.fx.text(hx, hy - 12, 'RESIST', '#8fa3bf', 8, 0.5); sfx.resist(); }
+    } else if (ex === 'open') {
+      this.stats.openDmg += dmg;
+      game.fx.sparks(hx, hy, -dirTo, '#ffb84a', 8); sfx.hit();
+      if (this.critT <= 0) { this.critT = 0.3; game.fx.text(hx, hy - 14, core ? 'WEAK POINT!' : 'OPENING', '#ffb84a', 9, 0.7); }
+      game.fx.shake(0.12);
+    } else {
+      this.stats.punishDmg += dmg;
+      game.fx.sparks(hx, hy, -dirTo, '#fff2b0', 12); sfx.hit();
+      if (this.critT <= 0) {
+        this.critT = 0.16;
+        game.fx.screenFlash('#fff2b0', 0.2); game.fx.ring(hx, hy, '#fff2b0', 34); game.fx.ring(hx, hy, '#ffffff', 20);
+        game.fx.text(hx, hy - 16, (core ? 'WEAK POINT! ' : 'CRIT! ') + Math.round(dmg), '#fff2b0', core ? 12 : 11, 0.8); game.fx.stop(0.055); game.fx.shake(0.3); sfx.crit();
+      }
+    }
+    if (info.isBeam) game.fx.shake(0.15);
+    if (this.hp <= 0) { this.hp = 0; this._startDying(game); return 'hit'; }
+    if (this.phase === 1 && this.hp <= this.maxHp * 0.5) this._transform(game);
+    return ex === 'armor' ? 'immune' : 'hit';
+  }
+  _vent(game, why) {
+    const T = this.tun, ph = this.ph, c = center(this);
+    const len = T.ventLen[ph];
+    this.stagger = len; this.staggerT0 = len; this.act = null; this.tele = null; this.markers = []; this.seized = false; this.vx = 0; this.nextMove = null; this.chaining = false;
+    this.wasVent = true; this.stats.vents++;
+    game.fx.stop(0.1); game.fx.shake(0.55); game.fx.screenFlash('#fff2b0', 0.4); game.fx.ring(c.x, c.y, '#ffd24a', 52); game.fx.ring(c.x, c.y, '#ffffff', 34);
+    game.fx.burst(c.x, c.y, '#ffd24a', 18, 240, 0.5, 2, 0, true);
+    game.fx.text(c.x, this.y - 24, 'OVERHEAT!', '#ffd24a', 13, 1.2); sfx.vent();
+  }
+  _perfect(game, p, why) {
+    const pc = center(p), T = this.tun;
+    this.stats.perfect++;
+    p.iframes = Math.max(p.iframes, 0.35 + 0.25); p.stamina = Math.min(p.st.stamina, p.stamina + 25);
+    game.fx.slow(0.35, 0.3); game.fx.screenFlash('#19f0ff', 0.3); game.fx.ring(pc.x, pc.y, '#19f0ff', 34); game.fx.ring(pc.x, pc.y, '#ffffff', 22);
+    game.fx.text(pc.x, p.y - 14, 'PERFECT!', '#19f0ff', 12, 1.1); sfx.charge(); game.fx.haptic(15);
+    if (this.ventCd > 0) { game.fx.text(center(this).x, this.y - 8, 'HARDENED', '#8fa3bf', 8, 0.8); return; }
+    this._vent(game, why);
+  }
+  _strike(h, game) {
+    const p = game.player, c = center(this), f = this.facing, a = this.act, T = this.tun, ph = this.ph;
+    const x0 = f > 0 ? c.x + h.x0 : c.x - h.x1, x1 = f > 0 ? c.x + h.x1 : c.x - h.x0;
+    const box = { x: x0, y: this.y + this.h - h.y1, w: x1 - x0, h: h.y1 - h.y0 };
+    this.hitBox = box; this.hitBoxT = 0.08;
+    if (!p.alive) return;
+    const near = { x: box.x - T.nearX, y: box.y - T.nearY, w: box.w + 2 * T.nearX, h: box.h + 2 * T.nearY };
+    if (a.zone0 === undefined) a.zone0 = overlap(near, p);          // were you in the danger zone when the strike began?
+    const dashing = p.state === 'DASH' || p.state === 'AIR_DASH';
+    if (a.zone0 && dashing && a.pStep !== a.i) {
+      const win = T.perfectWin[ph] + (p.touch ? 0.03 : 0), stepStart = this.t - a.t, dashStart = this.t - p.stateTime;
+      if (dashStart >= stepStart - win && dashStart <= stepStart + T.perfectLate) { a.perfected = true; a.pStep = a.i; a.hitDone = true; this._perfect(game, p, 'dodge'); return; }
+    }
+    if (!overlap(box, p)) return;
+    const hp0 = p.hp;
+    a.hitDone = true;
+    p.hurt(h.dmg * T.dmg[ph], f, game, { noPerfect: true });
+    if (p.hp < hp0) a.landed = true;
+    if (h.grab && p.hp < hp0) {
+      if (h.seize) { this.seized = true; p.vx = 0; p.vy = 0; game.fx.burst(center(p).x, center(p).y, '#ffd24a', 12, 180, 0.4, 2); sfx.clank && sfx.clank(); }
+      else if (h.pull) { p.vx = -f * 300; p.vy = -90; p.x += -f * 36; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, '#ffd24a', 14, 200, 0.45, 2); sfx.boom(); }
+      else { p.vx = f * 260; p.vy = -230; game.fx.shake(0.5); game.fx.burst(center(p).x, center(p).y, PAL.white, 12, 200, 0.4, 2); sfx.boom(); }
+    }
+    else if (p.hp < hp0 && h.shake) game.fx.shake(h.shake);
+  }
+
+  // ------------------------------------------------------------------ move tuning: delays, feints, chains
+  _start(name, game, chain = false) {
+    this.chaining = chain; if (chain) { this.chainN++; this.stats.chains++; } else this.chainN = 0;
+    let steps = this._tune(name, this.moves()[name](this, game), chain);
+    const heavy = HEAVY.has(name);
+    this.act = { name, steps: steps.steps, i: -1, t: 0, recovering: false, heavy, feint: steps.feint, landed: false, perfected: false };
+    this.lastMove = name; this.history.push(name); if (this.history.length > 4) this.history.shift();
+    this._nextStep(game);
+  }
+  _tune(name, src, chain) {
+    const T = this.tun, ph = this.ph, heavy = HEAVY.has(name), sp = this.speed;
+    let steps = src.map((s) => {
+      const o = { ...s };
+      if (o.rec && typeof o.d === 'number') o.d *= heavy ? T.recHeavy[ph] : T.recLight[ph];
+      if (o.hit) o.hit = { ...o.hit };
+      if (chain && o.tele && o.track && typeof o.d === 'number') o.d = Math.max(o.d * 0.78, 0.4 * sp);
+      return o;
+    });
+    // FEINT: same wind-up, no ding, no strike; a real move follows at once
+    let feint = false;
+    if (!chain && FEINTABLE.has(name) && Math.random() < T.feint[ph]) {
+      const k = steps.findIndex((s) => s.hit || s.air);
+      if (k > 0 && steps[k - 1].tele) {
+        const w = steps[k - 1];
+        steps = steps.slice(0, k);
+        steps.push({ d: 0.34, anim: w.anim, f0: w.f1, f1: w.f1, rec: true, feintEnd: true, on: (b, g) => { b.tele = null; const c = center(b); g.fx.burst(c.x + b.facing * 30, c.y, '#aab4c8', 8, 90, 0.4, 2, 0, false); sfx.reseal(); } });
+        feint = true; this.stats.feints++;
+      }
+    }
+    // DELAY: hold the wind-up pose (tell keeps flickering) before the strike
+    if (!feint && DELAYABLE.has(name) && Math.random() < T.delay[ph]) {
+      const cand = [];
+      steps.forEach((s, i) => { const nx = steps[i + 1]; if (s.tele && nx && (nx.hit || nx.air)) cand.push(i); });
+      if (cand.length) {
+        const i = cand[Math.floor(Math.random() * cand.length)], s = steps[i], [h0, h1] = T.hold[ph];
+        steps.splice(i + 1, 0, { d: h0 + Math.random() * (h1 - h0), anim: s.anim, f0: s.f1, f1: s.f1, tele: s.tele, pulse: true, hold: true });
+        this.stats.holds++;
+      }
+    }
+    return { steps, feint };
+  }
+  _nextStep(game) {
+    const had = this.act;
+    if (!had) return;      // a perfect dodge can vent the boss (act = null) in the middle of _runAct
+    super._nextStep(game);
+    if (this.act) {
+      const a = this.act, s = a.s; a.zone0 = undefined; a.cued = false;
+      if (s.tele && s.track && !s.hold) { sfx.windup(); if (this.phase >= 3 && HEAVY.has(a.name) && Math.random() < 0.35) sfx.growl(); }
+      return;
+    }
+    if (had && this.state === 'fight') this._afterMove(had, game);
+  }
+  _afterMove(had, game) {
+    const T = this.tun, ph = this.ph;
+    if (had.perfected) return;
+    const pc = center(game.player), c = center(this), dist = Math.abs(pc.x - c.x);
+    const fits = (m) => dist >= m.r[0] - 30 && dist <= m.r[1] + 40;
+    let cand = null;
+    if (had.feint) cand = this.pool().filter((m) => m.name !== had.name && fits(m) && !['rain', 'magnet', 'summon'].includes(m.name));
+    else if (!had.heavy && this.chainN < T.chainMax[ph] && Math.random() < T.combo[ph]) cand = this.pool().filter((m) => LIGHT_CHAIN.includes(m.name) && m.name !== had.name && fits(m));
+    if (!cand || !cand.length) return;
+    const tot = cand.reduce((q, m) => q + m.w, 0); let r = Math.random() * tot, pick = cand[0];
+    for (const m of cand) { r -= m.w; if (r <= 0) { pick = m; break; } }
+    this.facing = sgn(pc.x - c.x);
+    this._start(pick.name, game, true);
+  }
+  _runAct(dt, game) {
+    super._runAct(dt, game);
+    const a = this.act; if (!a || !a.s) return;
+    // a heavy that LANDED recovers quickly: being hit never hands out a free punish
+    if (a.s.rec && a.heavy && a.landed && a.t > this.tun.hitCut / this.speed) this._nextStep(game);
+  }
+  /** seconds until the next strike frame, or null. Drives the DING cue. */
+  _timeToStrike() {
+    const a = this.act; if (!a || !a.s) return null;
+    const s = a.s, nx = a.steps[a.i + 1];
+    if (s.air && this.vy > 0) {
+      const hgt = this.floorY - (this.y + this.h); return (-this.vy + Math.sqrt(this.vy * this.vy + 2 * 1250 * Math.max(0, hgt))) / 1250;
+    }
+    if (nx && (nx.hit) && !s.rec && typeof s.d === 'number') return s.d / this.speed - a.t;
+    return null;
+  }
   _intro(dt, game) {
     const t = this.t, c = center(this);
-    if (t < 1.4) { this.anim = 'idle'; this.frame = (t * 6) | 0; this.facing = sgn(center(game.player).x - c.x) || -1; if (Math.random() < 0.5) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 40, (Math.random() - 0.5) * 20, -30, 0.5, PAL.hot, 2, 0, true); }
-    else if (t < 2.8) { this.anim = 'slam'; this.frame = Math.min(3, (t - 1.4) * 3); if (t > 2.0 && !this.roared) { this.roared = true; game.fx.shake(0.8); game.fx.ring(c.x, c.y, PAL.hot, 80); game.fx.burst(c.x, c.y, PAL.fire, 28, 280, 0.7, 3, 0, true); sfx.warn(); } }
-    else { this.anim = 'idle'; this.frame = (t * 6) | 0; }
+    this.facing = sgn(center(game.player).x - c.x) || -1;
+    // heavier entrance: four earth-shaking footfalls out of the fog, then the roar when the silhouette is revealed
+    const stomps = [0.6, 1.25, 1.9, 2.55];
+    this._ist = this._ist || 0;
+    if (this._ist < stomps.length && t > stomps[this._ist]) {
+      const k = this._ist++;
+      game.fx.shake(0.28 + k * 0.1); sfx.stomp(0.8 + k * 0.12);
+      game.fx.burst(this.x + this.w / 2 + (k % 2 ? 24 : -24), this.floorY - 2, '#8a7a6a', 10, 120, 0.5, 2, 0, false);
+    }
+    if (t < 3.4) { this.anim = 'idle'; this.frame = (t * 6) | 0; if (Math.random() < 0.5) game.fx.spawn(this.x + Math.random() * this.w, this.floorY - Math.random() * 40, (Math.random() - 0.5) * 20, -30, 0.5, PAL.hot, 2, 0, true); }
+    else if (t < 4.9) {
+      this.anim = 'slam'; this.frame = Math.min(3, (t - 3.4) * 2.4);
+      if (t > 4.1 && !this.roared) { this.roared = true; game.fx.shake(1); game.fx.screenFlash('#ff3a10', 0.35); game.fx.ring(c.x, c.y, PAL.hot, 90); game.fx.ring(c.x, c.y, '#ffffff', 60); game.fx.burst(c.x, c.y, PAL.fire, 34, 300, 0.8, 3, 0, true); sfx.roar(); }
+    } else { this.anim = 'idle'; this.frame = (t * 6) | 0; }
   }
   update(dt, game) {
+    // body-contact damage is evaluated inside super.update, so prepare it first (grace after a vent ends: no cheap shot for greedy punishes)
+    if (this.stagger > 0 && this.stagger - dt <= 0) this.contactGrace = 0.7;
+    this.contactGrace = Math.max(0, (this.contactGrace || 0) - dt);
+    this.contact = this.contactGrace > 0 ? 0 : this.tun.contact * this.tun.dmg[this.ph];
     super.update(dt, game);
     if (!this.alive || this.state === 'dying') return;
+    const T = this.tun, ph = this.ph, c = center(this);
+    this.resistT = Math.max(0, this.resistT - dt); this.critT = Math.max(0, this.critT - dt); this.cueT = Math.max(0, this.cueT - dt); this.ventCd = Math.max(0, this.ventCd - dt);
+    for (const pr of game.projectiles) if (pr.team === 'enemy' && !pr._sc && ['wave', 'car', 'slag', 'flame', 'debris'].includes(pr.kind)) { pr._sc = true; pr.dmg *= T.dmg[ph]; }
+    if (this.state === 'fight') {
+      if (!this.taught) { this.taught = true; game.banner('ARMORED PLATING', 'Hits barely scratch it. Dash INTO each strike on the white DING to vent it open.', '#9fb0c8', 3.6); }
+      if (this.wasVent && this.stagger <= 0) { this.wasVent = false; this.ventCd = T.ventCd[ph]; game.fx.text(c.x, this.y - 10, 'ARMOR RESEALED', '#8fa3bf', 8, 0.9); sfx.reseal(); }
+      const ex = this.exposure();
+      if (ex === 'open' && !this.openShown) { this.openShown = true; this.stats.opens++; game.fx.text(c.x, this.y - 22, 'OPENING', '#ffb84a', 10, 0.8); game.fx.ring(c.x, c.y, '#ffb84a', 30); }
+      if (ex !== 'open') this.openShown = false;
+      // DING cue: white flash + tick a fixed beat before every real strike (feints never ding)
+      const a = this.act;
+      if (a && !a.cued && !a.feint && !a.s.rec) {
+        const tts = this._timeToStrike();
+        if (tts !== null && tts <= T.perfectWin[ph] + T.cueLead) { a.cued = true; this.cueT = 0.2; sfx.snap(); game.fx.ring(c.x + this.facing * 24, c.y - 20, '#ffffff', 18); }
+      }
+      // footfalls + MELTDOWN rumble
+      if (this.anim === 'walk' || this.anim === 'run') {
+        this.stepT -= dt;
+        if (this.stepT <= 0) { this.stepT = this.anim === 'run' ? 0.26 : 0.4; game.fx.shake(this.phase >= 3 ? 0.14 : 0.08); sfx.stomp(this.phase >= 3 ? 0.55 : 0.35); }
+      }
+      if (this.phase >= 3 && Math.random() < 0.012) game.fx.shake(0.12);
+      // armour gauge for the HUD sliver: 1 sealed, ~0.45 open, 0 vented
+      const g = ex === 'vent' ? 0 : ex === 'open' ? 0.45 : 1;
+      this.poise += (g - this.poise) * Math.min(1, dt * 14);
+    }
     // PHASE 3 at 25%: MELTDOWN (own transform beat). Checked here so a hit that crosses both thresholds still plays phase 2 first.
     if (this.phase === 2 && this.state === 'fight' && this.hp > 0 && this.hp <= this.maxHp * 0.25) this._meltdown(game);
     this._updatePools(dt, game);
     this._magnetTick(dt, game);
     if (Math.random() < (this.phase >= 3 ? 0.9 : this.phase === 2 ? 0.65 : 0.22)) {
-      const c = center(this);
       game.fx.spawn(c.x + (Math.random() - 0.5) * 20, this.y + this.h * 0.42, (Math.random() - 0.5) * 16, -30 - Math.random() * 30, 0.45, Math.random() < 0.5 ? PAL.hot : PAL.fire, 2, 0, true);
     }
+    if (this.stagger > 0 && Math.random() < 0.7) game.fx.spawn(c.x + (Math.random() - 0.5) * 50, this.y + this.h * 0.3, (Math.random() - 0.5) * 30, -70 - Math.random() * 50, 0.7, Math.random() < 0.5 ? '#e8edf5' : '#aab4c8', 3, 0, false);
   }
   draw(ctx, time) { this._drawColossus(ctx, time); }
   _drawColossus(ctx, time) {
@@ -494,8 +754,21 @@ export class ScrapColossus extends SoulsBoss {
     const ok = drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, opts);
     if (!ok) { ctx.fillStyle = this.flash > 0 ? '#fff' : '#543'; ctx.fillRect(this.x, this.y, this.w, this.h); return; }
     if (this.flash > 0) { ctx.globalAlpha = 0.4; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff' }); ctx.globalAlpha = 1; }
-    if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.45 + 0.35 * Math.sin(time * 28) }); ctx.globalCompositeOperation = 'source-over'; }
+    const holding = !!(this.act && this.act.s && this.act.s.hold);
+    if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.45 + 0.35 * Math.sin(time * (holding ? 64 : 28)) }); ctx.globalCompositeOperation = 'source-over'; }
     else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: melt ? '#ff3a10' : this.hotTint, alpha: (melt ? 0.42 : this.hotAlpha) + 0.12 * Math.sin(time * (melt ? 14 : 8)) }); ctx.globalCompositeOperation = 'source-over'; }
+    // the DING: bright white flash a fixed beat before a real strike (dash into it)
+    if (this.cueT > 0 && !dying) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff', alpha: Math.min(0.85, this.cueT / 0.2 * 0.9) }); ctx.globalCompositeOperation = 'source-over'; drawGlow(ctx, c.x, c.y, 60, '#ffffff', 0.5 * this.cueT / 0.2); }
+    // red eyes: smouldering in phase 2, blazing in MELTDOWN
+    if (hot && !dying) {
+      const sx = flip ? 1 : -1, ey = feet - 93 * this.scale + (this.anim === 'slam' || this.anim === 'pound' ? 10 : 0), pul = 0.75 + 0.25 * Math.sin(time * (melt ? 18 : 7));
+      for (const dx of [30, 22]) {
+        const ex = c.x + sx * dx * this.scale * 0.82;
+        drawGlow(ctx, ex, ey, melt ? 17 : 9, '#ff1a14', (melt ? 0.95 : 0.5) * pul);
+        ctx.fillStyle = melt ? '#ffd0c0' : '#ff5040'; ctx.fillRect(ex - 2, ey - 1, 4, 2);
+      }
+      if (melt) drawGlow(ctx, c.x + sx * 26 * this.scale * 0.82, ey, 38, '#ff2010', 0.3 * pul);
+    }
     // magnet pull: field lines streaming from the magnet arm toward the boss
     if (this.magnetFx > 0 && !dying) {
       const ax = c.x + this.facing * 70, ay = c.y - 10;
@@ -514,9 +787,12 @@ export class ScrapColossus extends SoulsBoss {
       drawGlow(ctx, c.x, c.y + 6, 30 + k * 90, '#fff1c0', 0.25 + 0.5 * k);
     }
     if (hot && !dying) {
-      const b = this.coreBox();
-      ctx.strokeStyle = PAL.hot; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(time * 8); ctx.lineWidth = 2;
-      ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+      const b = this.coreBox(), ex = this.exposure();
+      if (ex === 'armor') { ctx.strokeStyle = '#8fa3bf'; ctx.globalAlpha = 0.16; ctx.lineWidth = 1; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1; }   // sealed core
+      else {   // exposed weak point
+        drawGlow(ctx, b.x + b.w / 2, b.y + b.h / 2, 34, ex === 'vent' ? '#fff2b0' : '#ffb84a', 0.55 + 0.25 * Math.sin(time * 20));
+        ctx.strokeStyle = ex === 'vent' ? '#ffffff' : '#ffb84a'; ctx.globalAlpha = 0.9; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+      }
     }
     if (this.tele && this.act) { ctx.fillStyle = this.tele === 'gold' ? '#ffd24a' : PAL.danger; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; if (Math.floor(time * 14) % 2) ctx.fillText(this.tele === 'gold' ? '!!' : '!', c.x, this.y - 8); }
   }

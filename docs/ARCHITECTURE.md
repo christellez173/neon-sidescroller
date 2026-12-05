@@ -339,3 +339,10 @@ Every damaging move has a >= 0.5 s tell and a recovery window. A bot with timed 
 ## 15. v0.6.3: Option C cue swap
 * Same `MusicDirector` state machine as §14 (start → blend → build → approach → battle → victory, pause/death duck, saved volume/mute, phase gain lift). Only the encoded cues in `assets/music/` changed (`tools/encode-music.py`).
 * Cue map: Foundry start *Classic Horror 1*, Foundry build *Darkest Child* (hook at 0:32), Yard start *Darkest Child var A*, Yard build later *var A*, shared approach *Ossuary 6 - Air*, shared battle *Darkest Child* climax (from 2:54) and victory sting from its ending. All Kevin MacLeod, CC BY 4.0. Option A loops were removed from the build.
+
+## 16. v0.6.4: Scrap Colossus armor / vent system (`js/soulsboss.js`)
+* `COLOSSUS_TUNING` (index = phase 1/2/3): `resist` .88/.90/.92, `ventLen` 1.6/1.35/1.15 s, `ventCd` 1.2/1.5/1.8 s, `perfectWin` .16/.14/.12 s, `dmg` x1.35/1.55/1.8, `tempo` 1.10/1.30/1.50, `recLight` .65/.55/.45, `recHeavy` 1.0/.9/.8, `combo` .20/.38/.55, `chainMax` 1/1/2, `delay` .25/.40/.50, `feint` 0/.15/.28. Scalars: `openResist` .45, `ventMult` 1.5, `coreMult` 1.5, `perfectLate` .06, `cueLead` .14, `hitCut` .4, `contact` 2 (0.7 s grace after a vent), class equaliser `sqrt(0.9/saberDmg)` capped 1.5. HP 2400, poise 1 (no stagger).
+* `exposure()` returns `armored | open | vent`. `takeHit` is overridden: armored returns `'immune'` (no hit-stop) and spends the resist feedback; open/vent return `'hit'`. HP is fractional.
+* `_strike` is overridden: a dash whose start is within `[stepStart - perfectWin, stepStart + perfectLate]` calls `_perfect` -> `_vent` (strike cancelled, `ventCd` armed). The step runner also supports hold (delayed) and feint steps and `_afterMove` chains. Colossus strikes call `Player.hurt(dmg, dir, game, { noPerfect: true })`, so the legacy 55% perfect-dodge roll is skipped.
+* The DING cue (white flash + `sfx.snap`) fires at `perfectWin + cueLead` before real strikes only.
+

@@ -3,3 +3,4 @@ Headless verification scripts (Playwright + system Chrome). They expect the game
   npm i playwright-core && node e2e/run.mjs
 run.mjs = full flow + screenshots; bossbot.mjs = scripted boss fight; plasma.mjs = weapon/barrier/wheel; probe.mjs/touchdbg.mjs = movement probes.
 Edit executablePath / OUT paths for your machine.
+v064.mjs = Colossus armor/vent assertions (PORT=8812 node e2e/v064.mjs); bosssim.mjs (+ colossusbot.js) = headless time-to-kill / damage-taken sim per class (flags --n --classes --sigma --miss --lv --json); v064video.mjs = demo recording.

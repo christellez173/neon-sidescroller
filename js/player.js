@@ -439,12 +439,12 @@ export class Player {
   }
 
   // ---------------------------------------------------------- damage
-  hurt(dmg, dir, game) {
+  hurt(dmg, dir, game, opts) {
     if (this.iframes > 0 || this.state === S.DEAD || game.inputLocked) return;
     const c = center(this);
     // PERFECT DODGE: a dash started just before the hit lands negates it (chance scales with luck)
     const dashing = this.state === S.DASH || this.state === S.AIR_DASH;
-    if (dashing && this.stateTime <= DODGE.window + (this.touch ? DODGE.touchBonus : 0)
+    if (!(opts && opts.noPerfect) && dashing && this.stateTime <= DODGE.window + (this.touch ? DODGE.touchBonus : 0)
         && Math.random() < Math.min(0.95, DODGE.baseChance + this.luck * DODGE.luckChance)) {
       this.iframes = Math.max(this.iframes, DODGE.iframes); this.stamina = Math.min(this.st.stamina, this.stamina + DODGE.staminaRefund);
       game.fx.slow(DODGE.slowMo, DODGE.slowTime); game.fx.screenFlash(PAL.cyan, 0.35); game.fx.ring(c.x, c.y, PAL.cyan, 34); game.fx.ring(c.x, c.y, PAL.white, 22);

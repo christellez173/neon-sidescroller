@@ -107,4 +107,14 @@ export const sfx = {
   shard: () => tone('sine', 1500, 2100, 0.05, 0.18),
   levelUp: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f * 1.01, 0.16, 0.45), i * 90)); },
   charge: () => tone('sine', 200, 900, 0.3, 0.25),
+  // --- v0.6.4 Scrap Colossus: dread + feedback cues
+  roar: () => { noise(0.9, 0.7); tone('sawtooth', 110, 38, 0.9, 0.8); tone('square', 70, 28, 0.9, 0.5); duckPunch(0.55, 0.7); },
+  growl: () => { noise(0.35, 0.35); tone('sawtooth', 130, 55, 0.35, 0.55); },
+  stomp: (v = 1) => { tone('sine', 78, 28, 0.22, 0.9 * v); noise(0.12, 0.35 * v); },
+  windup: () => tone('sawtooth', 70, 190, 0.32, 0.55),        // low rising whine: an attack is charging
+  snap: () => { tone('square', 1760, 1760, 0.045, 0.6); setTimeout(() => tone('square', 2349, 2349, 0.05, 0.55), 55); },   // the "DING": dash into the strike now
+  resist: () => { tone('square', 2600, 1700, 0.05, 0.4); tone('triangle', 900, 700, 0.05, 0.3); },                 // armour clink
+  vent: () => { noise(0.7, 0.6); tone('sine', 520, 70, 0.6, 0.6); duckPunch(0.7, 0.4); },                          // steam hiss as the armour opens
+  crit: () => { tone('sawtooth', 1500, 180, 0.16, 0.8); tone('square', 120, 40, 0.18, 0.8); noise(0.1, 0.5); },
+  reseal: () => { tone('square', 300, 120, 0.12, 0.5); noise(0.1, 0.3); },
 };
