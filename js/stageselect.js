@@ -4,7 +4,7 @@ import { STAGES } from './stages.js';
 import { WEAPONS } from './elements.js';
 import { drawGlow } from './fx.js';
 import { drawVulture } from './boss.js';
-import { drawSprite } from './esprites.js';
+import { drawSprite, atlasMeta } from './esprites.js';
 import { resetSave } from './save.js';
 import { sfx } from './audio.js';
 import { classById } from './classes.js';
@@ -77,7 +77,7 @@ export class StageSelectScene {
       // portrait
       const px = c.x + c.w / 2, py = c.y + 80;
       if (s.bossKind === 'ignis') { if (!drawSprite(ctx, 'bosses', 'ig_idle', (t * 5) | 0, px, py + 30, { scale: 0.8, tint: cleared ? '#3a4363' : null })) drawVulture(ctx, px - 23, py - 19, 1, t, cleared ? '#3a4363' : null, 'idle', 1, 1); }
-      else if (s.bossKind === 'colossus') { if (!drawSprite(ctx, 'colossus', 'sc_idle', (t * 6) | 0, px, py + 36, { scale: 0.55, tint: cleared ? '#3a4363' : null })) { drawGlow(ctx, px, py, 34, s.color, 0.35); } }
+      else if (s.bossKind === 'colossus') { if (!drawSprite(ctx, 'colossus', 'sc_idle', (t * 6) | 0, px, py + 36, { scale: ((atlasMeta('colossus') || {}).drawScale || 0.58) * 0.55 / 1.7, tint: cleared ? '#3a4363' : null })) { drawGlow(ctx, px, py, 34, s.color, 0.35); } }
       else { drawGlow(ctx, px, py, 34, s.color, 0.35); ctx.fillStyle = PAL.slate2; ctx.beginPath(); ctx.arc(px, py, 22, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = s.color; ctx.font = 'bold 22px monospace'; ctx.fillText('?', px, py + 8); }
       ctx.font = 'bold 10px monospace'; ctx.fillStyle = s.color; ctx.fillText(s.boss, c.x + c.w / 2, c.y + 118);
       ctx.font = '8px monospace'; ctx.fillStyle = PAL.chrome; ctx.fillText(`${s.element}  //  WEAK: ${s.weakTo}`, c.x + c.w / 2, c.y + 132);

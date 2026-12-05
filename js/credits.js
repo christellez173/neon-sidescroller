@@ -33,7 +33,8 @@ const LINES = [
   { kind: 'body', text: 'Halberdier — Engvee   ·   Samurai Ossan — Banuar' },
   { kind: 'body', text: 'Hero Knight — LuizMelo' },
   { kind: 'body', text: 'Ignis — Bruno Farias   ·   Warped City / Industrial Night — ansimuz' },
-  { kind: 'body', text: 'Scrap Colossus — original for this game' },
+  { kind: 'body', text: 'Scrap Colossus 3D model — ATLAS-09 by Ramon Linares' },
+  { kind: 'dim', text: 'CC0 1.0  ·  github.com/RamonLinares/atlas-09  ·  retinted, scrap-kitbashed & re-animated' },
   { kind: 'gap' },
   { kind: 'dim', text: 'TAP BACK  ·  ENTER / ESC' },
 ];

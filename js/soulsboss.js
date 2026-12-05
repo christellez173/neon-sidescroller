@@ -18,7 +18,7 @@ import { PAL } from './config.js';
 import { Projectile, center, overlap, resolveDamage } from './combat.js';
 import { drawGlow } from './fx.js';
 import { sfx } from './audio.js';
-import { drawSprite, frameIdx, animDur, anim, atlasReady, atlasImg } from './esprites.js';
+import { drawSprite, frameIdx, animDur, anim, atlasReady, atlasImg, atlasMeta } from './esprites.js';
 
 const AT = 'bosses';
 const sgn = (v) => (v < 0 ? -1 : 1);
@@ -455,6 +455,8 @@ export class ScrapColossus extends SoulsBoss {
     this.walkSpeed = SC.walk; this.runSpeed = SC.run; this.hotTint = '#ff6a2b'; this.hotAlpha = 0.28;
     this.deathTime = 4.2; this.fadeAt = 2.6; this.deathPulse = 1.2; this.arena = arena; this.idleFps = 6;
     this.AT = 'colossus';
+    // v0.6.5 pre-rendered 3D art (ATLAS-09 base): its own draw scale, plus per-frame eye/core anchors from the atlas
+    const M = atlasMeta('colossus'); this.scale = (M && M.drawScale) || 0.58;
     this.pools = []; this.magnetFx = 0; this.burstFx = 0;
     this.ventCd = 0; this.resistT = 0; this.critT = 0; this.cueT = 0; this.stepT = 0.4; this.chainN = 0; this.chaining = false; this.taught = false; this.openShown = false;
     this.stats = { perfect: 0, vents: 0, opens: 0, resisted: 0, resistedDmg: 0, punishDmg: 0, openDmg: 0, feints: 0, chains: 0, holds: 0 };
@@ -473,10 +475,17 @@ export class ScrapColossus extends SoulsBoss {
   deathAnim() { return 'death'; } deathFrame(t) { return Math.min(9, t * 5); }
   finish(game) { game.fx.explosion(center(this).x, center(this).y, 3.2); game.fx.screenFlash('#ff6a2b', 0.7); game.onBossDefeated(this); }
 
+  /** art anchor ('eye' | 'core') of the current frame in world px, mirrored with the facing; null if the atlas has none */
+  artPt(kind, name, f) {
+    const A = anim('colossus', name || 'sc_idle'); const arr = A && A[kind]; if (!arr) return null;
+    const p = arr[Math.max(0, Math.min(arr.length - 1, (f == null ? 0 : f) | 0))], s = this.scale, flip = this.facing > 0;
+    return { x: this.x + this.w / 2 + (flip ? -p[0] : p[0]) * s, y: this.y + this.h + p[1] * s };
+  }
   coreBox() {
-    const s = this.scale, feet = this.y + this.h;
-    // master core is ~66 px above the feet, centred
-    return { x: this.x + this.w / 2 - 18, y: feet - 66 * s - 16, w: 36, h: 34 };
+    // the furnace core on the chest of the idle pose (fixed box, so the weak point doesn't jitter with the animation)
+    const p = this.artPt('core', 'sc_idle', 0);
+    if (p) return { x: p.x - 18, y: p.y - 17, w: 36, h: 34 };
+    return { x: this.x + this.w / 2 - 18, y: this.y + this.h - 128, w: 36, h: 34 };
   }
   coreHit(info) {
     if (this.phase < 2) return false;
@@ -755,19 +764,31 @@ export class ScrapColossus extends SoulsBoss {
     if (!ok) { ctx.fillStyle = this.flash > 0 ? '#fff' : '#543'; ctx.fillRect(this.x, this.y, this.w, this.h); return; }
     if (this.flash > 0) { ctx.globalAlpha = 0.4; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff' }); ctx.globalAlpha = 1; }
     const holding = !!(this.act && this.act.s && this.act.s.hold);
-    if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.45 + 0.35 * Math.sin(time * (holding ? 64 : 28)) }); ctx.globalCompositeOperation = 'source-over'; }
-    else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: melt ? '#ff3a10' : this.hotTint, alpha: (melt ? 0.42 : this.hotAlpha) + 0.12 * Math.sin(time * (melt ? 14 : 8)) }); ctx.globalCompositeOperation = 'source-over'; }
+    if (this.tele) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: this.tele === 'gold' ? '#8a6a10' : '#7a1010', alpha: 0.34 + 0.26 * Math.sin(time * (holding ? 64 : 28)) }); ctx.globalCompositeOperation = 'source-over'; }
+    else if (hot) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: melt ? '#ff3a10' : this.hotTint, alpha: (melt ? 0.2 : 0.12) + 0.06 * Math.sin(time * (melt ? 14 : 8)) }); ctx.globalCompositeOperation = 'source-over'; }
+    // furnace core on the real chest: dim when sealed, orange when ARMOR OPEN, white-hot when VENTED; hotter every phase
+    if (!dying) {
+      const cp = this.artPt('core', name, this.frame), ex = this.exposure(), heat = ((anim(ATL, name) || {}).heat || [])[this.frame | 0] || 1;
+      if (cp) {
+        const fl = 0.85 + 0.15 * Math.sin(time * (melt ? 21 : 9)), base = (melt ? 0.5 : hot ? 0.32 : 0.14) + Math.min(0.35, (heat - 1) * 0.06);
+        drawGlow(ctx, cp.x, cp.y, (melt ? 30 : hot ? 24 : 16) + heat * 2, melt ? '#ff5a18' : '#ff8a2b', base * fl);
+        if (ex === 'open') { drawGlow(ctx, cp.x, cp.y, 34, '#ffb84a', 0.7 * fl); drawGlow(ctx, cp.x, cp.y, 12, '#fff1c0', 0.8); }
+        else if (ex === 'vent') { drawGlow(ctx, cp.x, cp.y, 48, '#fff2b0', 0.75 + 0.2 * Math.sin(time * 30)); drawGlow(ctx, cp.x, cp.y, 18, '#ffffff', 0.95); }
+        // heat haze / embers off the chest and shoulders in phase 2-3
+        if (hot && Math.random() < (melt ? 0.5 : 0.25)) { const hx = cp.x + (Math.random() - 0.5) * 60, hy = cp.y - 20 - Math.random() * 50; drawGlow(ctx, hx, hy, 10 + Math.random() * 14, melt ? '#ff6a2b' : '#ffb06a', 0.08 + Math.random() * 0.08); }
+      }
+    }
     // the DING: bright white flash a fixed beat before a real strike (dash into it)
     if (this.cueT > 0 && !dying) { ctx.globalCompositeOperation = 'lighter'; drawSprite(ctx, ATL, name, this.frame | 0, c.x, feet, { ...opts, tint: '#ffffff', alpha: Math.min(0.85, this.cueT / 0.2 * 0.9) }); ctx.globalCompositeOperation = 'source-over'; drawGlow(ctx, c.x, c.y, 60, '#ffffff', 0.5 * this.cueT / 0.2); }
-    // red eyes: smouldering in phase 2, blazing in MELTDOWN
-    if (hot && !dying) {
-      const sx = flip ? 1 : -1, ey = feet - 93 * this.scale + (this.anim === 'slam' || this.anim === 'pound' ? 10 : 0), pul = 0.75 + 0.25 * Math.sin(time * (melt ? 18 : 7));
-      for (const dx of [30, 22]) {
-        const ex = c.x + sx * dx * this.scale * 0.82;
-        drawGlow(ctx, ex, ey, melt ? 17 : 9, '#ff1a14', (melt ? 0.95 : 0.5) * pul);
-        ctx.fillStyle = melt ? '#ffd0c0' : '#ff5040'; ctx.fillRect(ex - 2, ey - 1, 4, 2);
+    // the furnace eye, anchored to the real head: amber normally, red in phase 2, blazing red in MELTDOWN
+    if (!dying) {
+      const ep = this.artPt('eye', name, this.frame), pul = 0.75 + 0.25 * Math.sin(time * (melt ? 18 : 7));
+      if (ep) {
+        const col = hot ? '#ff1a14' : '#ff9a2a';
+        drawGlow(ctx, ep.x, ep.y, melt ? 20 : hot ? 12 : 8, col, (melt ? 0.95 : hot ? 0.7 : 0.45) * pul);
+        ctx.fillStyle = melt ? '#ffd0c0' : hot ? '#ff5040' : '#ffd08a'; ctx.fillRect(ep.x - 4, ep.y - 1, 8, 2);
+        if (melt) drawGlow(ctx, ep.x, ep.y, 40, '#ff2010', 0.3 * pul);
       }
-      if (melt) drawGlow(ctx, c.x + sx * 26 * this.scale * 0.82, ey, 38, '#ff2010', 0.3 * pul);
     }
     // magnet pull: field lines streaming from the magnet arm toward the boss
     if (this.magnetFx > 0 && !dying) {

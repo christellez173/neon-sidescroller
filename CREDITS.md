@@ -59,7 +59,9 @@ The three class atlases (`assets/sprites/{halberd,samurai,knight}/`) are rebuilt
 
 * **Industrial Night** parallax background by **ansimuz** (Luis Zuno). Packed from the OpenGameArt "Industrial Night - Parallax Background" set (layers only).
   License: **CC0 / public domain** (per the pack's `license.txt`). Credit given here anyway. Used: the four seamless layers (sky, far buildings, mid buildings, foreground scaffolding), scaled 2x nearest-neighbour into `assets/bg/yard/`.
-* **Scrap Colossus** is an **original** boss sprite for this game (concept art posed and pixelised, then part-rigged for idle / walk / attacks / phase-2 open-core / death). No third-party character pack.
+* **Scrap Colossus** (v0.6.5+) is pre-rendered from **ATLAS-09** by **Ramon Linares**, **CC0 1.0** (models, textures, rig and baked animations). https://github.com/RamonLinares/atlas-09
+  Retinted to rust / furnace orange, kitbashed with scrap (crushed car hulk, plates, exhaust stacks, hip chain, furnace eye slit) and posed for every move with `tools/colossus3d/` (Blender 4.2 EEVEE, smooth high-res: LANCZOS downscale + bloom). Baked ATLAS-09 clips used: Sentinel (idle), Walk (walk, plus leaning run and charge strides), HitChest (overheat vent), Collapse (death); all other attacks and the phase transforms were authored on its FK rig. CC0 needs no attribution, it is credited anyway. Per its README the mesh was reconstructed and retopologised with Tripo, then prepared and rigged in Blender by the author.
+  (v0.6.0–v0.6.4 used an original pixel sprite made from concept art; it has been replaced.)
 
 ## Music (v0.6.3)
 
