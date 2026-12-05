@@ -78,14 +78,14 @@ export function drawHUD(ctx, g, W) {
   const b = g.boss, mb = g.miniBoss;
   const sb = b && (g.bossShown || g.sub === 'bossIntro') ? b : (mb && mb.alive && !b && mb.maxHp ? mb : null);
   if (sb && !(sb === b && b.state === 'intro' && g.sub !== 'bossIntro' && false)) {
-    const main = sb === b, bw = Math.min(main ? 480 : 360, W - 150), bx = (W - bw) / 2, by = main ? 326 : 330, fill = main ? g.bossBarFill : sb.hp / sb.maxHp;
+    const main = sb === b, bw = Math.min(main ? 480 : 360, W - 150), bx = (W - bw) / 2, lift = main && sb.kind === 'colossus', by = main ? (lift ? 341 : 326) : 330, fill = main ? g.bossBarFill : sb.hp / sb.maxHp;
     const trail = main ? (g.bossTrail ?? fill) : fill;
     if (g.sub !== 'bossIntro') { ctx.textAlign = 'left'; ctx.font = (main ? 'bold 12px' : 'bold 10px') + ' monospace'; ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillText(sb.name || 'BOSS', bx + 1, by - 6);
     ctx.fillStyle = '#e9e2cf'; ctx.fillText(sb.name || 'BOSS', bx, by - 7); }
     if (sb.phase >= 2) { ctx.textAlign = 'right'; ctx.fillStyle = sb.phase >= 3 ? '#ff3a1a' : '#ff6a2b'; ctx.font = 'bold 9px monospace'; ctx.fillText(sb.phase >= 3 ? 'PHASE III' : 'PHASE II', bx + bw, by - 7); ctx.textAlign = 'left'; }
     soulsBar(ctx, bx, by, bw, main ? 11 : 8, fill * sb.maxHp, trail * sb.maxHp, sb.maxHp, '#a0301c', '#ee6a45');
     if (sb.poiseMax) {   // poise sliver: drains toward a stagger, flashes gold while staggered
-      const pf = sb.stagger > 0 ? 0 : Math.max(0, sb.poise / sb.poiseMax), py = by + (main ? 14 : 11);
+      const pf = sb.stagger > 0 ? 0 : Math.max(0, sb.poise / sb.poiseMax), py = by + (lift ? 13 : main ? 14 : 11);
       ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(bx, py, bw * 0.45, 3);
       ctx.fillStyle = sb.stagger > 0 ? (Math.floor(g.runTime * 14) % 2 ? '#fff2b0' : '#ffd24a') : '#c9a23a'; ctx.fillRect(bx, py, bw * 0.45 * (sb.stagger > 0 ? 1 : pf), 3);
       if (sb.kind === 'colossus' && sb.exposure) {   // armour read-out: SEALED / OPEN / VENTED

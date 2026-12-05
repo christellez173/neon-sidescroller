@@ -17,6 +17,19 @@ A Mega Man X7-inspired cyberpunk side-scrolling action-platformer for Android, b
 
 
 
+## v0.6.6: FURNACE HALL arena + a Colossus that hunts you
+* **New arena (Slag Yard boss room).** A molten foundry: parallax furnace back wall (original procedural art, `tools/gen-furnace.py`, CC0), conveyor belts by the walls (72 px), pipe brackets plus a crane **ladle** that sweeps across the hall as a real moving platform (144 px), and gantries (216 px). The fog entrance, music director and v0.6.5 boss art are unchanged.
+* **Hazards** (all telegraphed, damage = fraction of base max HP x class damage-taken, like spikes; they respect i-frames and knock you clear):
+  * Floor slag **vents** (phase 1-2): 0.8 s red flicker, 0.6 s jet, 15 %, every 3.0-4.2 s.
+  * **Ladle pour** (phase 2+): stops, 1.0 s tilt + drip tell, 1.6 s slag stream, 20 %, every 6.5-9 s.
+  * **Belts**: push toward the centre (40 px/s); phase 2 they reverse every 3 s with a 0.6 s flashing-chevron warning (44 px/s); MELTDOWN 70 px/s.
+  * **MELTDOWN collapse**: during the boss's roar the centre floor cracks for 1.2 s, then drops centre-out over 0.9 s into a 192 px **slag pit** (25 %, glowing lip + heat column, readable above the boss bar). **Geysers** erupt from it: 0.9 s tell, 0.5 s jet, 20 %, every 2.0-3.2 s.
+  * Retry at the boss checkpoint restores the floor and phase-1 hazards.
+* **Pursuit AI.** The Colossus stalks you across the whole hall between attacks (walk 62/73/84 px/s, run 130/153/177 px/s by phase; v0.6.5 walked 38/88 and stood still between moves), always faces you, creeps forward during wind-ups, and aims at where you're going (lead 0.25/0.32/0.40 s): leap and pound/rain land on your predicted spot, the charge runs through it (up to 0.62 s), the car throw is a ballistic lob at your predicted position. **No camping:** standing on a tier for 1.4/1.1/0.8 s gets you a new **vault** (0.8 s red tell, rises up to 170 px, apex swipe, shockwave drop; cooldown 3.5/3.0/2.5 s). After the collapse it never walks into the pit: across the pit it **leaps** (never twice in a row, at most two ranged volleys before it comes for you) and always lands on solid floor. `COLOSSUS_TUNING` damage, armor, DING and vent windows are unchanged.
+* Sim (new bot, N=20, LV1; win rate v0.6.5 -> v0.6.6): near-perfect play vagabond .90->.30, striker .95->.60, naked .30->.00, halberd .95->.85, samurai .80->.40, knight 1.00->.95. Human-like: .10->.00, .45->.05, .00->.00, .60->.20, .35->.05, .90->.30. A/B: pursuit alone changes win rates little (and shortens fights); the drop comes from fighting in the split MELTDOWN floor. The bot never uses platforms. Results: `e2e/results/bosssim-v066-*.json`.
+* e2e: `e2e/v066.mjs` (arena + pursuit assertions), `e2e/v066video.mjs` + `e2e/v066director.js` (demo). Demo: `screenshots-review/v066/furnace-hall-v066-demo.webm`.
+* APK: GitHub Releases on the `v0.6.6` tag.
+
 ## v0.6.4: Scrap Colossus retune (armored, punish-window boss)
 * **Heavy plating.** The Colossus has 2400 HP (was 800) and takes only 12% / 10% / 8% of normal damage while ARMORED (phase 1/2/3). Hits show RESIST + sparks + a clink, no hit-stop. Armor is only a wall; there are three ways to get damage in.
 * **Perfect-dodge punish.** Every real strike flashes a white DING (and a sound) just before it lands. A dash that *starts inside the window* (0.16 / 0.14 / 0.12 s before the strike) vents the plating: OVERHEAT, 1.6 / 1.35 / 1.15 s at full damage (x1.5 sword on the exposed core, big CRIT flash, steam). Too early or too late just eats the hit. Against the Colossus perfect dodge is deterministic (no 55% luck roll).

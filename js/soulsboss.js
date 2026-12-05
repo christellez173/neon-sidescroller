@@ -115,7 +115,10 @@ export class SoulsBoss {
       this.vy += 1250 * dt; this.y += this.vy * dt; this.x += this.vx * dt;
       if (s.anim) this.frame = lerp(s.f0, s.f1, Math.min(1, a.t / 0.75));
       if (this.vy > 0 && this.y >= this.floorY - this.h) {
+        const lvx = this.vx;
         this.y = this.floorY - this.h; this.vy = 0; this.vx = 0; this.onGround = true;
+        // Furnace Hall: never touch down in the slag pit — finish the jump onto the lip in the direction of travel
+        if (game.arenaFx) this.x = game.arenaFx.safeLandX(this.x + this.w / 2, this.w, Math.sign(lvx)) - this.w / 2;
         if (s.land) s.land(this, game);
         this._nextStep(game); return;
       }
@@ -170,29 +173,31 @@ export class SoulsBoss {
       if (this.stagger <= 0) { this.poise = this.poiseMax; this.staggerCd = 5; this.idleT = 0.5; game.fx.text(c.x, this.y - 10, 'RECOVERED', PAL.chromeDark, 8, 0.8); }
     } else if (this.act) {
       this._runAct(dt, game);
-    } else {
-      // footwork: pick a move, walk until in its range (or give up and use it anyway)
-      this.facing = sgn(pc.x - c.x);
-      const dx = pc.x - c.x, dist = Math.abs(dx);
-      this.idleT -= dt;
-      if (this.idleT <= 0) {
-        if (!this.nextMove) { this.nextMove = this._choose(game); this.approachT = 0; }
-        const m = this.nextMove, [r0, r1] = m.r;
-        this.approachT += dt;
-        if ((dist >= r0 && dist <= r1) || this.approachT > 1.6) { this.nextMove = null; this._start(m.name, game); }
-        else {
-          const dir = dist > r1 ? 1 : -0.6, run = dist > r1 + 120;
-          const v = (run ? this.runSpeed : this.walkSpeed) * sp * dir;
-          this.x += v * this.facing * dt; this.anim = run && dir > 0 ? 'run' : 'walk'; this.frame = (this.t * (run ? 18 : 12)) | 0;
-          this.walkAnimLoop = true;
-        }
-      } else { this.anim = 'idle'; this.frame = (this.t * (this.idleFps || 10)) | 0; }
-      this.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1 - this.w, this.x));
-    }
+    } else this._footwork(dt, game);
     // body contact (light) so standing inside the boss isn't free
     if (this.state === 'fight' && p.alive && this.stagger <= 0 && this.contact > 0 && overlap(this, p)) p.hurt(this.contact, Math.sign(pc.x - c.x) || 1, game);
     for (const m of this.markers) m.t -= dt;
     this.markers = this.markers.filter((m) => m.t > -1);
+  }
+  _footwork(dt, game) {
+    const p = game.player, pc = center(p), c = center(this), sp = this.speed;
+    // footwork: pick a move, walk until in its range (or give up and use it anyway)
+    this.facing = sgn(pc.x - c.x);
+    const dx = pc.x - c.x, dist = Math.abs(dx);
+    this.idleT -= dt;
+    if (this.idleT <= 0) {
+      if (!this.nextMove) { this.nextMove = this._choose(game); this.approachT = 0; }
+      const m = this.nextMove, [r0, r1] = m.r;
+      this.approachT += dt;
+      if ((dist >= r0 && dist <= r1) || this.approachT > 1.6) { this.nextMove = null; this._start(m.name, game); }
+      else {
+        const dir = dist > r1 ? 1 : -0.6, run = dist > r1 + 120;
+        const v = (run ? this.runSpeed : this.walkSpeed) * sp * dir;
+        this.x += v * this.facing * dt; this.anim = run && dir > 0 ? 'run' : 'walk'; this.frame = (this.t * (run ? 18 : 12)) | 0;
+        this.walkAnimLoop = true;
+      }
+    } else { this.anim = 'idle'; this.frame = (this.t * (this.idleFps || 10)) | 0; }
+    this.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1 - this.w, this.x));
   }
   _transUpdate(dt, game) {
     this.transT += dt; this.anim = this.transAnim(); this.frame = this.transFrame(this.transT);
@@ -408,7 +413,29 @@ Juggernaut.finishHook = () => {};
 
 // ====================================================================================== SCRAP COLOSSUS
 // Original pixel golem (concept art, part-rigged). Atlas 'colossus', prefixes sc_ / sc2_ (open core).
-const SC = { walk: 38, run: 88 };
+/**
+ * v0.6.6 PURSUIT — the Colossus hunts (Furnace Hall). Index 0/1/2 = phase 1/2/3. Speeds are base px/s x tempo (1.10/1.30/1.50):
+ *   walk 56 -> 62 / 73 / 84 px/s, run 118 -> 130 / 153 / 177 px/s (v0.6.5: walk 38, run 88 and it stood still between attacks).
+ *   Player: run 155, dash 330. So from phase 2 it out-runs a jog; you escape with dashes, jumps and the tiers.
+ *  - STALK between attacks (no more standing idle): close to `stalk` px of where the player WILL be (velocity x lead s).
+ *  - APPROACH a chosen move: run if far, then fire it (gives up after `giveUp` s and uses it anyway).
+ *  - AIM: leap lands on the predicted spot (never in the pit), cars are lobbed ballistically at the predicted spot, slam/sweep/
+ *    grab/whip/double/gthrow wind-ups creep after a retreating player, the tread charge runs until it is past you (max chargeMax s).
+ *  - ANTI-CAMP: a player standing on a raised tier / belt / the ladle for `camp` s gets the VAULT (red tell + DING, rises to the
+ *    tier and swipes at the apex, then drops with shockwaves). Melee is down-weighted and ranged moves up-weighted while you're up high.
+ *  - PIT: after the MELTDOWN collapse its grounded bounds are its floor segment (js/furnace.js); if you're across the pit it LEAPS.
+ */
+export const COLOSSUS_PURSUIT = {
+  walk: 56, run: 118,
+  stalk: [150, 130, 110], runAt: 220,
+  lead: [0.25, 0.32, 0.4],
+  giveUp: [1.3, 1.1, 0.9],
+  camp: [1.4, 1.1, 0.8], campH: 40, vaultCd: [3.5, 3.0, 2.5], vaultReach: 300,
+  chargeMax: 0.62, leapVx: 380, carSpeed: 320,
+  creep: { slam: 70, double: 70, sweep: 95, grab: 60, gthrow: 60, whip: 115 },
+};
+const SC = { walk: COLOSSUS_PURSUIT.walk, run: COLOSSUS_PURSUIT.run };
+const clampv = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
  * SCRAP COLOSSUS v0.6.4 tuning ("terrifying, high damage resistance, perfect timing"). Index 0/1/2 = phase 1/2/3.
@@ -442,7 +469,7 @@ export const COLOSSUS_TUNING = {
   equalizeRef: 0.9, equalizeMax: 1.5,   // punish-window damage x min(1.5, sqrt(0.9 / class saberDmg)) for sword/fist hits
   contact: 2,                       // body-contact damage before the multiplier
 };
-const HEAVY = new Set(['slam', 'double', 'leap', 'burst', 'charge', 'grab', 'gthrow', 'grind', 'breath']);
+const HEAVY = new Set(['slam', 'double', 'leap', 'burst', 'charge', 'grab', 'gthrow', 'grind', 'breath', 'vault']);
 const LIGHT_CHAIN = ['sweep', 'whip', 'pound', 'throw', 'slam', 'charge'];
 const FEINTABLE = new Set(['slam', 'sweep', 'charge', 'whip', 'double', 'grind']);
 const DELAYABLE = new Set(['slam', 'sweep', 'grab', 'charge', 'whip', 'double', 'grind', 'leap', 'gthrow']);
@@ -461,6 +488,7 @@ export class ScrapColossus extends SoulsBoss {
     this.ventCd = 0; this.resistT = 0; this.critT = 0; this.cueT = 0; this.stepT = 0.4; this.chainN = 0; this.chaining = false; this.taught = false; this.openShown = false;
     this.stats = { perfect: 0, vents: 0, opens: 0, resisted: 0, resistedDmg: 0, punishDmg: 0, openDmg: 0, feints: 0, chains: 0, holds: 0 };
     this.poiseMax = 1; this.poise = 1;
+    this.campT = 0; this.vaultCd = 0;
   }
   get speed() { return COLOSSUS_TUNING.tempo[Math.min(2, this.phase - 1)]; }
   get tun() { return COLOSSUS_TUNING; }
@@ -656,6 +684,13 @@ export class ScrapColossus extends SoulsBoss {
     this._start(pick.name, game, true);
   }
   _runAct(dt, game) {
+    { // PURSUIT: melee wind-ups creep after a retreating player until the tell locks
+      const a = this.act, s = a && a.s, want = a && COLOSSUS_PURSUIT.creep[a.name];
+      if (want && !COLOSSUS_PURSUIT.off && s.tele && s.track && !s.hold && a.t < (s.lockAt || s.d) / this.speed) {
+        const dx = center(game.player).x - center(this).x;
+        if (Math.abs(dx) > want) this.x += sgn(dx) * this.walkSpeed * 0.75 * this.speed * dt;
+      }
+    }
     super._runAct(dt, game);
     const a = this.act; if (!a || !a.s) return;
     // a heavy that LANDED recovers quickly: being hit never hands out a free punish
@@ -666,6 +701,7 @@ export class ScrapColossus extends SoulsBoss {
     const a = this.act; if (!a || !a.s) return null;
     const s = a.s, nx = a.steps[a.i + 1];
     if (s.air && this.vy > 0) {
+      if (!(nx && nx.hit)) return null;
       const hgt = this.floorY - (this.y + this.h); return (-this.vy + Math.sqrt(this.vy * this.vy + 2 * 1250 * Math.max(0, hgt))) / 1250;
     }
     if (nx && (nx.hit) && !s.rec && typeof s.d === 'number') return s.d / this.speed - a.t;
@@ -689,6 +725,20 @@ export class ScrapColossus extends SoulsBoss {
     } else { this.anim = 'idle'; this.frame = (t * 6) | 0; }
   }
   update(dt, game) {
+    // knocked out of a vault / leap mid-air (vent, phase change): fall back down onto solid floor
+    if (this.state !== 'intro' && !(this.act && this.act.s && (this.act.s.air || this.act.s.vault)) && this.y + this.h < this.floorY - 0.5) {
+      this.vy = (this.vy || 0) + 1250 * dt; this.y += this.vy * dt; this.onGround = false;
+      if (this.y + this.h >= this.floorY) {
+        this.y = this.floorY - this.h; this.vy = 0; this.vx = 0; this.onGround = true;
+        if (game.arenaFx) this.x = game.arenaFx.safeLandX(this.x + this.w / 2, this.w) - this.w / 2;
+        game.fx.shake(0.4); sfx.stomp && sfx.stomp(0.7);
+      }
+    } else if (!this.act && this.y + this.h >= this.floorY - 0.5) this.onGround = true;
+    { // anti-camp clock: time the player has stood on something raised (held while airborne, drains on the floor)
+      const p = game.player, feetH = this.floorY - (p.y + p.h), P = COLOSSUS_PURSUIT;
+      if (p.onGround) this.campT = feetH > P.campH ? this.campT + dt : Math.max(0, this.campT - dt * 2);
+      this.vaultCd = Math.max(0, this.vaultCd - dt);
+    }
     // body-contact damage is evaluated inside super.update, so prepare it first (grace after a vent ends: no cheap shot for greedy punishes)
     if (this.stagger > 0 && this.stagger - dt <= 0) this.contactGrace = 0.7;
     this.contactGrace = Math.max(0, (this.contactGrace || 0) - dt);
@@ -836,9 +886,65 @@ export class ScrapColossus extends SoulsBoss {
     }
     this.pools = this.pools.filter((q) => q.life > 0);
   }
+  /** predicted player x (centre) `lead` s ahead, clamped to the arena */
+  _aimX(game, lead) {
+    const p = game.player, A = this.arena;
+    return clampv(p.x + p.w / 2 + clampv(p.vx || 0, -330, 330) * lead, A.x0 + 20, A.x1 - 20);
+  }
+  /** is the player on the other side of the open slag pit (from a grounded boss)? */
+  _acrossPit(game) {
+    const F = game.arenaFx; if (!F || !F.pitOpen) return false;
+    const pc = center(game.player), c = center(this), mid = (F.pitX0 + F.pitX1) / 2;
+    return (pc.x < mid) !== (c.x < mid) || (pc.x > F.pitX0 - 10 && pc.x < F.pitX1 + 10);
+  }
+  /** PURSUIT footwork: stalk between attacks, run down the chosen move's range, always facing the player */
+  _footwork(dt, game) {
+    if (COLOSSUS_PURSUIT.off) { const w = this.walkSpeed, r = this.runSpeed; this.walkSpeed = 38; this.runSpeed = 88; super._footwork(dt, game); this.walkSpeed = w; this.runSpeed = r; return; }   // sim A/B only
+    const P = COLOSSUS_PURSUIT, ph = this.ph, sp = this.speed, p = game.player, pc = center(p), c = center(this);
+    const tx = this._aimX(game, P.lead[ph]);
+    this.facing = sgn(pc.x - c.x);
+    const dist = Math.abs(pc.x - c.x), gap = Math.abs(tx - c.x), toward = sgn(tx - c.x);
+    this.idleT -= dt;
+    let want = 0, run = false;
+    if (this.idleT <= 0) {
+      if (!this.nextMove) { this.nextMove = this._choose(game); this.approachT = 0; }
+      const m = this.nextMove, [r0, r1] = m.r;
+      this.approachT += dt;
+      if ((dist >= r0 && dist <= r1) || this.approachT > P.giveUp[ph]) { this.nextMove = null; this._start(m.name, game); return; }
+      want = dist > r1 ? 1 : -0.6; run = dist > r1 + 80;
+    } else {
+      const S = P.stalk[ph];
+      if (gap > S + 20) { want = 1; run = gap > P.runAt; } else if (gap < S - 70) want = -0.5;
+    }
+    if (want) {
+      const x0 = this.x;
+      this.x += (run ? this.runSpeed : this.walkSpeed) * sp * want * toward * dt;
+      this.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1 - this.w, this.x));
+      if (Math.abs(this.x - x0) > 0.01) { this.anim = run && want > 0 ? 'run' : 'walk'; this.frame = (this.t * (run ? 18 : 12)) | 0; this.walkAnimLoop = true; return; }
+    }
+    this.anim = 'idle'; this.frame = (this.t * (this.idleFps || 10)) | 0;
+    this.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1 - this.w, this.x));
+  }
   // vary move selection: never use a move that appeared in the last 3 picks (falls back to "not the last one")
+  // PURSUIT: a camper on a raised tier gets the VAULT; across the slag pit it LEAPS; up high, melee is down-weighted
   _choose(game) {
-    const all = this.pool();
+    const P = COLOSSUS_PURSUIT, ph = this.ph, p = game.player, feetH = this.floorY - (p.y + p.h);
+    const vault = { name: 'vault', w: 0, r: [0, P.vaultReach] };
+    if (this.campT > P.camp[ph] && this.vaultCd <= 0 && feetH > P.campH) return vault;
+    if (this._acrossPit(game)) {
+      if (feetH > P.campH && this.vaultCd <= 0) return vault;
+      // hunt across the pit: leap (never twice in a row); at most two ranged volleys before it comes for you
+      this.acrossN = (this.acrossN || 0) + 1;
+      if (this.lastMove !== 'leap' && (Math.random() < 0.6 || this.acrossN > 2)) { this.acrossN = 0; return { name: 'leap', w: 1, r: [0, 2000] }; }
+      const rng = this.pool().filter((m) => ['throw', 'pound', 'rain', 'breath'].includes(m.name));
+      return rng[Math.floor(Math.random() * rng.length)] || { name: 'leap', w: 1, r: [0, 2000] };
+    }
+    this.acrossN = 0;
+    const raised = feetH > 60, all = this.pool().map((m) => {
+      if (!raised) return m;
+      const ranged = ['throw', 'pound', 'rain', 'magnet', 'leap', 'summon'].includes(m.name);
+      return { ...m, w: m.w * (ranged ? 2 : 0.3) };
+    });
     let pool = all.filter((m) => !this.history.slice(-3).includes(m.name));
     if (!pool.length) pool = all.filter((m) => m.name !== this.lastMove);
     if (!pool.length) pool = all;
@@ -868,7 +974,15 @@ export class ScrapColossus extends SoulsBoss {
   }
   moves() {
     const shock = (b, g, dir, dmg = 4, spd = 220) => { const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + dir * 28, y: b.floorY, vx: dir * spd, r: 13, dmg, kind: 'wave', weak: false, life: 2.8 })); };
-    const car = (b, g) => { const c = center(b); g.projectiles.push(new Projectile({ team: 'enemy', x: c.x + b.facing * 40, y: b.y + 20, vx: b.facing * 260, vy: -80, grav: 520, r: 16, dmg: 5, kind: 'car', weak: false, life: 2.4 })); sfx.beam && sfx.beam(); };
+    const car = (b, g) => {
+      // PURSUIT: a ballistic lob at where the player will be when it arrives (height included), not a flat throw
+      const c = center(b), p = g.player, pc = center(p), sx = c.x + b.facing * 40, sy = b.y + 20, G = 520;
+      let T = clampv(Math.abs(pc.x - sx) / COLOSSUS_PURSUIT.carSpeed, 0.45, 1.1);
+      const tx = pc.x + clampv(p.vx, -330, 330) * T * 0.8; T = clampv(Math.abs(tx - sx) / COLOSSUS_PURSUIT.carSpeed, 0.45, 1.1);
+      let vx = clampv((tx - sx) / T, -440, 440); if (Math.sign(vx) !== b.facing) vx = b.facing * 120;
+      const vy = clampv((pc.y - sy - 0.5 * G * T * T) / T, -560, 160);
+      g.projectiles.push(new Projectile({ team: 'enemy', x: sx, y: sy, vx, vy, grav: G, r: 16, dmg: 5, kind: 'car', weak: false, life: 2.4 })); sfx.beam && sfx.beam();
+    };
     const slag = (b, g, x) => { g.projectiles.push(new Projectile({ team: 'enemy', x, y: b.y - 40, vx: 0, vy: 220, grav: 280, r: 8, dmg: 4, kind: 'slag', weak: false, life: 2.2 })); };
     const rec = (anim, d, f0, f1) => ({ d, anim, f0, f1, rec: true });
     return {
@@ -894,7 +1008,15 @@ export class ScrapColossus extends SoulsBoss {
       ],
       charge: () => [
         { d: 0.7, anim: 'charge', f0: 0, f1: 1.2, tele: 'red', track: true, lockAt: 0.45, pulse: true },
-        { d: 0.42, anim: 'charge', f0: 2, f1: 4.8, vx: 420, hit: { x0: -10, x1: 80, y0: 0, y1: 100, dmg: 6, multi: true, shake: 0.4 }, on: (b, g) => { b.tele = null; g.fx.shake(0.35); sfx.dash && sfx.dash(); } },
+        { d: 0.42, anim: 'charge', f0: 2, f1: 4.8, vx: 420, hit: { x0: -10, x1: 80, y0: 0, y1: 100, dmg: 6, multi: true, shake: 0.4 }, on: (b, g) => {
+          b.tele = null; g.fx.shake(0.35); sfx.dash && sfx.dash();
+          // PURSUIT: run THROUGH the predicted spot (+60 px), 0.42-0.62 s of tread (v0.6.5: always 0.42 s)
+          const need = Math.abs(b._aimX(g, 0.3) - center(b).x) + 60;
+          b.act.s.d = clampv(need / 420, 0.42, COLOSSUS_PURSUIT.chargeMax);
+        }, tick: (b, g) => {   // ...but it can't turn: once you're well behind it, it digs in and stops
+          const dx = center(g.player).x - center(b).x;
+          if (b.act && b.act.t > 0.12 && dx * b.facing < -70) b.act.t = Math.max(b.act.t, b.act.s.d / b.speed);
+        } },
         rec('charge', 1.05, 4, 5.9),
       ],
       breath: () => [
@@ -906,8 +1028,9 @@ export class ScrapColossus extends SoulsBoss {
       rain: () => [
         { d: 0.75, anim: 'rain', f0: 0, f1: 2, tele: 'red', pulse: true, on: (b, g) => {
           b.markers = [];
-          const A = b.bounds;
-          for (let i = 0; i < 6; i++) b.markers.push({ x: A.x0 + 30 + Math.random() * (A.x1 - A.x0 - 60), t: 0 });
+          const A = b.arena;
+          b.markers.push({ x: b._aimX(g, COLOSSUS_PURSUIT.lead[b.ph] + 0.4), t: 0 });   // one lands where you're heading
+          for (let i = 0; i < 5; i++) b.markers.push({ x: A.x0 + 30 + Math.random() * (A.x1 - A.x0 - 60), t: 0 });
         } },
         { d: 0.85, anim: 'rain', f0: 2, f1: 4, on: (b, g) => { b.tele = null; for (const m of b.markers) slag(b, g, m.x); b.markers = []; sfx.boom(); } },
         rec('rain', 0.95, 4, 5.9),
@@ -924,8 +1047,8 @@ export class ScrapColossus extends SoulsBoss {
       // Ground pound: both fists overhead, scrap rains from the ceiling onto marked spots (platforms don't protect you).
       pound: () => [
         { d: 0.8, anim: 'pound', f0: 0, f1: 3, tele: 'red', pulse: true, on: (b, g) => {
-          b.markers = []; const A = b.bounds, pc = center(g.player);
-          b.markers.push({ x: pc.x, t: 0 });
+          b.markers = []; const A = b.arena;
+          b.markers.push({ x: b._aimX(g, COLOSSUS_PURSUIT.lead[b.ph] + 0.3), t: 0 });
           for (let i = 0; i < 4; i++) b.markers.push({ x: A.x0 + 40 + Math.random() * (A.x1 - A.x0 - 80), t: 0 });
         } },
         { d: 0.3, anim: 'pound', f0: 4, f1: 5.5, hit: { x0: -30, x1: 80, y0: 0, y1: 50, dmg: 5, shake: 0.5 }, on: (b, g) => {
@@ -949,10 +1072,16 @@ export class ScrapColossus extends SoulsBoss {
         { d: 0.75, anim: 'leap', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.5, pulse: true },
         { air: { vy: -620, vx: 0 }, anim: 'leap', f0: 3, f1: 5, on: (b, g) => {
           b.tele = null;
-          const pc = center(g.player), c = center(b); b.facing = sgn(pc.x - c.x);
+          const pc = center(g.player), c = center(b);
           const flight = 2 * 620 / 1250;   // time to rise and fall back to the floor
-          b.act.s.air.vx = Math.max(-340, Math.min(340, (pc.x - c.x) / flight));
-          b.act.s.air.vy = -620;
+          // PURSUIT: land where the player is going (lead), never in the slag pit (snap to the lip on the player's side)
+          let tx = b._aimX(g, 0.25);
+          if (g.arenaFx) { const F = g.arenaFx; tx = F.safeLandX(tx, b.w, F.pitOpen ? (pc.x < (F.pitX0 + F.pitX1) / 2 ? -1 : 1) : 0); }
+          b.facing = sgn(tx - c.x) || sgn(pc.x - c.x);
+          // long leaps (e.g. over the pit) arc higher instead of falling short: flight stretched up to 1.3 s at <= leapVx
+          const fl = clampv(Math.abs(tx - c.x) / COLOSSUS_PURSUIT.leapVx, flight, 1.3);
+          b.act.s.air.vx = clampv((tx - c.x) / fl, -COLOSSUS_PURSUIT.leapVx, COLOSSUS_PURSUIT.leapVx);
+          b.act.s.air.vy = -1250 * fl / 2;
         } },
         { d: 0.45, anim: 'leap', f0: 6, f1: 6.9, hit: { x0: -110, x1: 110, y0: 0, y1: 40, dmg: 6, shake: 0.7 }, on: (b, g) => {
           g.fx.shake(0.8); sfx.boom();
@@ -1032,6 +1161,28 @@ export class ScrapColossus extends SoulsBoss {
           b.seized = false;
         } },
         rec('gthrow', 1.0, 7, 7.9),
+      ],
+      // v0.6.6 ANTI-CAMP VAULT (red tell + DING): rises to the player's tier, swipes at the apex, drops back with shockwaves.
+      vault: () => [
+        { d: 0.8, anim: 'leap', f0: 0, f1: 2, tele: 'red', track: true, lockAt: 0.6, pulse: true, on: (b) => { b.campT = 0; b.vaultCd = COLOSSUS_PURSUIT.vaultCd[b.ph]; } },
+        { d: 0.5, anim: 'leap', f0: 3, f1: 5, vault: true, on: (b, g) => {
+          b.tele = null; const p = g.player, pc = center(p), c = center(b), A = b.arena, P = COLOSSUS_PURSUIT;
+          const feetH = b.floorY - (p.y + p.h), H = clampv(feetH - 95, 0, 170);
+          b.facing = sgn(pc.x - c.x) || b.facing;
+          // apex: just short of the player so the forward swipe covers them; lunge capped at vaultReach
+          const ax = clampv(pc.x - b.facing * 46, c.x - P.vaultReach, c.x + P.vaultReach);
+          b._v = { x0: b.x, y0: b.y, xa: clampv(ax - b.w / 2, A.x0, A.x1 - b.w), ya: b.floorY - b.h - H, H };
+          b.onGround = false; b.act.s.d = (0.3 + H / 520) * b.speed;
+          g.fx.shake(0.3); sfx.stomp && sfx.stomp(0.9); g.fx.burst(c.x, b.floorY - 2, '#8a7a6a', 10, 140, 0.5, 2, 0, false);
+        }, tick: (b, g, dt, k) => { const v = b._v, e = 1 - (1 - k) * (1 - k); b.x = lerp(v.x0, v.xa, k); b.y = lerp(v.y0, v.ya, e); } },
+        { d: 0.24, anim: 'leap', f0: 5, f1: 5.9, vault: true, hit: { x0: -40, x1: 120, y0: 40, y1: 215, dmg: 5, shake: 0.5 }, on: (b, g) => { sfx.slash && sfx.slash(); const c = center(b); g.fx.burst(c.x + b.facing * 60, c.y - 40, PAL.hot, 10, 200, 0.3, 2, 0, true); } },
+        { air: { vy: 0, vx: 0 }, anim: 'leap', f0: 6, f1: 6.5, on: (b, g) => {
+          const c = center(b), H = Math.max(1, b.floorY - (b.y + b.h));
+          let lx = c.x + b.facing * 30; if (g.arenaFx) lx = g.arenaFx.safeLandX(lx, b.w, 0); else lx = clampv(lx, b.arena.x0 + b.w / 2, b.arena.x1 - b.w / 2);
+          const fall = Math.sqrt(2 * H / 1250) || 0.1;
+          b.act.s.air.vy = 0; b.act.s.air.vx = clampv((lx - c.x) / fall, -420, 420);
+        }, land: (b, g) => { g.fx.shake(0.7); sfx.boom(); shock(b, g, 1, 4, 240); shock(b, g, -1, 4, 240); } },
+        rec('leap', 0.9, 7, 7.9),
       ],
     };
   }

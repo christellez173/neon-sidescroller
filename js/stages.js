@@ -173,7 +173,7 @@ export const YARD_W = 458, YARD_H = 23, YG = 21;
  *   E  280-355 heavy mech + mixes; optional hard catwalk
  *   F  355-400 combat zone (waves, Juggernaut mini-boss)
  *   G  400-420 pre-boss corridor
- *   H  421-457 Scrap Colossus arena
+ *   H  421-457 Scrap Colossus arena — FURNACE HALL (js/furnace.js)
  */
 export function buildYard() {
   const L = new Level(YARD_W, YARD_H, 'yard');
@@ -236,13 +236,24 @@ export function buildYard() {
   r(361, 0, 361, G - 1, TILE_LOCK); r(399, 0, 399, G - 1, TILE_LOCK);
   r(368, 18, 371, 18); r(389, 18, 392, 18);
 
-  // gate + arena (3 tiers of catwalks / hanging crates: low 72px, mid 144px, high 216px; ~72px steps = one jump)
+  // gate + FURNACE HALL arena (v0.6.6, js/furnace.js). Three tiers, ~72 px steps = one jump:
+  //   72 px conveyor belts by the walls, 144 px pipe brackets + the moving crane LADLE (a mover, not tiles), 216 px gantries.
   r(421, 0, 421, G - 1, TILE_GATE);
   fl(421, 455);
   r(456, 0, 457, G + 1);
-  r(423, 18, 427, 18); r(450, 18, 454, 18);                  // low catwalks by the arena walls
-  r(430, 15, 434, 15); r(443, 15, 447, 15);                  // mid hanging crates
-  r(436, 12, 441, 12);                                       // high central catwalk
+  r(423, 18, 427, 18); r(450, 18, 454, 18);                  // conveyors (72)
+  r(429, 15, 430, 15); r(447, 15, 448, 15);                  // pipe brackets (144)
+  r(424, 12, 428, 12); r(449, 12, 453, 12);                  // gantries (216)
+  L.artSkip = [422, 455];                                    // arena platforms/floor are drawn by FurnaceArena, not the tile painter
+  L.furnace = {
+    conveyors: [{ c0: 423, c1: 427, row: 18, dir: 1 }, { c0: 450, c1: 454, row: 18, dir: -1 }],   // phase 1: push toward the centre
+    brackets: [{ c0: 429, c1: 430, row: 15 }, { c0: 447, c1: 448, row: 15 }],
+    gantries: [{ c0: 424, c1: 428, row: 12 }, { c0: 449, c1: 453, row: 12 }],
+    vents: [431.5, 445.5],                                   // floor slag vents (x = col * 24)
+    pit: [435, 442],                                         // MELTDOWN collapse columns (row G), 192 px
+    geysers: [436.5, 439, 441.5],
+    ladle: { row: 15, w: 96, x0: t(433) + 8, x1: t(445) - 8 },  // crane ladle sweep (centre x range)
+  };
 
   L.spawn = { x: t(12), y: t(G) - 38 };
   const cp = (x, trig, extra = {}) => ({ x: t(x), y: t(G) - 38, trigger: t(trig), ...extra });

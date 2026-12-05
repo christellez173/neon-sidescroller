@@ -98,4 +98,5 @@ loadAtlas('city', 'assets/bg/city/city.json');
 loadAtlas('bosses', 'assets/sprites/bosses/bosses.json');
 loadAtlas('colossus', 'assets/sprites/bosses/colossus.json');
 loadAtlas('yard', 'assets/bg/yard/yard.json');
+loadAtlas('furnace', 'assets/bg/furnace/furnace.json');
 window.NOX = new App();

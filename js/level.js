@@ -3,13 +3,17 @@
  * Tiles: 0 empty, 1 solid, 2 spikes (hazard), 3 armored barrier (solid, melts to THERMAL),
  *        4 boss gate (solid only while the arena is locked), 5 lock wall (solid only while a combat-zone wave is running),
  *        6 crumbling road (solid; collapses ~0.45 s after you stand on it, restored on retry)
+ *        7 molten slag (hazard like spikes, not solid; the Furnace Hall MELTDOWN pit)
+ * Movers: `level.movers` = moving one-way platforms {x,y,w,h,dx,dy} (Furnace Hall ladle). Bodies with `rideMovers` land on them
+ *         from above (moveBody) and are carried by the owner (see FurnaceArena.carry).
  * Static tiles are pre-rendered once into 1024px-wide offscreen chunks (mobile canvas-size safe; 1-2 drawImage per frame).
  * Backdrop: cached multi-layer parallax city (ansimuz Warped City, CC0) with flying traffic, flickering neon, rain + fog.
  */
 import { TILE as T, PAL } from './config.js';
 import { atlasReady, anim, atlasImg } from './esprites.js';
 
-export const TILE_EMPTY = 0, TILE_SOLID = 1, TILE_SPIKE = 2, TILE_BARRIER = 3, TILE_GATE = 4, TILE_LOCK = 5, TILE_CRUMBLE = 6;
+export const TILE_EMPTY = 0, TILE_SOLID = 1, TILE_SPIKE = 2, TILE_BARRIER = 3, TILE_GATE = 4, TILE_LOCK = 5, TILE_CRUMBLE = 6, TILE_SLAG = 7;
+const HAZARD_TILE = (t) => t === TILE_SPIKE || t === TILE_SLAG;
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -20,7 +24,7 @@ export class Level {
     this.spawns = []; this.pickups = []; this.checkpoints = [];
     this.gateLocked = false; this.lockActive = false;
     this.arena = null; // {x0, x1} in px
-    this.art = null; this.chunks = []; this.crumbleT = new Map(); this.crumbles = []; this.highway = null; this.props = [];
+    this.art = null; this.chunks = []; this.crumbleT = new Map(); this.crumbles = []; this.highway = null; this.props = []; this.movers = [];
   }
   idx(tx, ty) { return ty * this.w + tx; }
   get(tx, ty) {
@@ -59,7 +63,14 @@ export class Level {
     if (e.vy >= 0) {
       const ty = Math.floor((e.y + e.h) / T);
       for (let tx = l; tx <= r; tx++) if (this.solid(tx, ty)) { e.y = ty * T - e.h; e.vy = 0; e.onGround = true; break; }
+      // moving one-way platforms: land only when the feet were above the top last step (so you can jump up through them)
+      e.rider = null;
+      if (e.rideMovers && !e.onGround) for (const m of this.movers) {
+        const bot = e.y + e.h, prev = bot - e.vy * dt - 0.5;
+        if (e.x + e.w > m.x + 2 && e.x < m.x + m.w - 2 && prev <= m.y + 1 && bot >= m.y) { e.y = m.y - e.h; e.vy = 0; e.onGround = true; e.rider = m; break; }
+      }
     } else {
+      e.rider = null;
       const ty = Math.floor(e.y / T);
       for (let tx = l; tx <= r; tx++) if (this.solid(tx, ty)) { e.y = (ty + 1) * T; e.vy = 0; e.hitCeil = true; break; }
     }
@@ -76,7 +87,7 @@ export class Level {
   touchesSpike(x, y, w, h) {
     const l = Math.floor(x / T), r = Math.floor((x + w - 0.01) / T), t = Math.floor(y / T), b = Math.floor((y + h - 0.01) / T);
     for (let ty = t; ty <= b; ty++) for (let tx = l; tx <= r; tx++) {
-      if (this.get(tx, ty) === TILE_SPIKE && y + h > ty * T + T * 0.4) return true;
+      if (HAZARD_TILE(this.get(tx, ty)) && y + h > ty * T + T * 0.4) return true;
     }
     return false;
   }
@@ -150,6 +161,7 @@ export class Level {
   }
   _paintTiles(g, R, tx0, tx1) {
     for (let ty = 0; ty < this.h; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (this.artSkip && tx >= this.artSkip[0] && tx <= this.artSkip[1]) continue;
       const t = this.data[this.idx(tx, ty)], x = tx * T, y = ty * T;
       const hw = this.highway && x >= this.highway[0] && x < this.highway[1];
       if (t === TILE_SOLID && hw && this.get(tx, ty - 1) !== TILE_SOLID && ty === this.h - 2) {

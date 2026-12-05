@@ -17,6 +17,7 @@ import { drawVulture } from './boss.js';
 import { Pickup } from './pickups.js';
 import { Projectile, overlap, center, findLockTarget } from './combat.js';
 import { spawnImpact, drawVfxAnims } from './beamvfx.js';
+import { FurnaceArena } from './furnace.js';
 import { drawHUD, drawReticle, drawBanner, drawBossIntro, drawWeaponGet, drawLevelUp, WHEEL_SLOTS } from './hud.js';
 import { writeSave } from './save.js';
 import { sfx } from './audio.js';
@@ -37,6 +38,7 @@ export class GameScene {
     this.bannerData = null; this.bossShown = false; this.bossBarFill = 0; this.boss = null;
     this.swapHeld = -1; this.wheelOpen = false; this.wheelSel = null; this.runTime = 0;
     this.levelUp = null; this.miniBoss = null;
+    this.arenaFx = this.level.furnace ? new FurnaceArena(this.level) : null;   // v0.6.6 Furnace Hall (Slag Yard boss arena)
     this._buildActors();
     if (opts.startAtBoss) { this.checkpoint = this.level.checkpoints.findIndex((c) => c.boss); const cp = this.level.checkpoints[this.checkpoint]; this.player.respawn(cp.x, cp.y); }
     this.cam.x = this._camTarget(); this.cam.y = this._camTargetY();
@@ -53,6 +55,7 @@ export class GameScene {
     this.pickups = this.level.items.filter((i) => !this.collected.has(i.key) && !(i.type === 'chargepart' && this.save.chargeShot)).map((i) => { const p = new Pickup(i.type, i.x, i.y, { id: i.id }); p.key = i.key; return p; });
     this.projectiles = []; this.boss = null; this.bossShown = false; this.bossBarFill = 0;
     this.level.gateLocked = false;
+    if (this.arenaFx) this.arenaFx.reset();     // retry / respawn at the boss checkpoint: floor restored, phase-1 hazards
   }
   spawnScrapDrone(x, y) { const d = new ScrapDrone(x, y); d.scrapDrone = true; this.enemies.push(d); return d; }
 
@@ -101,6 +104,7 @@ export class GameScene {
     }
 
     const p = this.player;
+    if (this.arenaFx) this.arenaFx.update(dt, this);   // movers carry riders + hazards, before the player / boss move
     if (this.sub !== 'dead') p.update(dt, this.input, this);
     p.lockTarget = findLockTarget(p, this.hittables());
     for (const e of this.enemies) if (e.alive) e.update(dt, this);
@@ -397,10 +401,12 @@ export class GameScene {
   render(ctx, W) {
     const c = this.cam, fx = this.fx, t = this.time;
     this.backdrop.draw(ctx, c, t, W, this.level.pxH - 360);
+    if (this.arenaFx) this.arenaFx.drawBack(ctx, c, t, W);
     ctx.save();
     ctx.translate(Math.round(-c.x + fx.shakeX + fx.kickX), Math.round(-c.y + fx.shakeY + fx.kickY));
     this.level.drawStatic(ctx, c, W);
     this.level.drawProps(ctx, c, W);
+    if (this.arenaFx) this.arenaFx.drawWorld(ctx, c, t);
     this.level.drawDynamic(ctx, c, t);
     // world hint signs
     ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
@@ -415,6 +421,7 @@ export class GameScene {
       else drawPlayerPose(ctx, a, t, k * 0.55);
     }
     this.player.draw(ctx, t);
+    if (this.arenaFx) this.arenaFx.drawFront(ctx, c, t);
     if (this.fog > 0) this._drawFog(ctx, W, t, 'back');
     for (const pr of this.projectiles) pr.draw(ctx, t);
     for (const a of fx.sprAnims) drawSprite(ctx, a.atlas, a.name, frameIdx(a.atlas, a.name, a.t), a.x, a.y, { scale: a.scale });

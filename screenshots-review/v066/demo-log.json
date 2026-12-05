@@ -1,0 +1,111 @@
+{
+ "mark": {
+  "entrance": 2.686,
+  "roar": 5.185,
+  "fight": 7.494,
+  "climb": 10.97,
+  "camp": 14.904,
+  "vault": 18.002,
+  "phase2": 21.619,
+  "meltdown": 30.218,
+  "leapPit": 33.74
+ },
+ "gmark": {
+  "entrance": 0.9166666666666679,
+  "roar": 0.9166666666666679,
+  "fight": 1.0500000000000012,
+  "climb": 4.499999999999989,
+  "camp": 8.07249999999998,
+  "vault": 11.172500000000134,
+  "phase2": 14.622500000000306,
+  "meltdown": 22.105833333333333,
+  "leapPit": 25.53916666666647
+ },
+ "gEnd": 28.40249999999963,
+ "fin": {
+  "trk": {
+   "travel": 1324.3614777948242,
+   "bx": 10344.140712409539,
+   "names": [
+    [
+     1.6,
+     "pound"
+    ],
+    [
+     3.8,
+     "charge"
+    ],
+    [
+     7.7,
+     "whip"
+    ],
+    [
+     11.2,
+     "vault"
+    ],
+    [
+     17.1,
+     "vault"
+    ],
+    [
+     20,
+     "grind"
+    ],
+    [
+     24.5,
+     "leap"
+    ],
+    [
+     28.1,
+     "whip"
+    ]
+   ],
+   "vaultAir": 61,
+   "leapPit": 58
+  },
+  "dir": [
+   "climb@4.5",
+   "bot@14.0"
+  ],
+  "stats": {
+   "perfect": 4,
+   "vents": 3,
+   "opens": 1,
+   "resisted": 22,
+   "resistedDmg": 9.600000000000005,
+   "punishDmg": 211.5,
+   "openDmg": 0,
+   "feints": 0,
+   "chains": 0,
+   "holds": 1
+  },
+  "phase": 3,
+  "arena": {
+   "phase": 3,
+   "collapse": "open",
+   "dropped": 8,
+   "ladleX": 10594,
+   "belt": 1,
+   "vents": [
+    "idle",
+    "idle"
+   ],
+   "pour": "idle",
+   "geysers": [
+    "idle",
+    "idle",
+    "idle"
+   ],
+   "stats": {
+    "ventHits": 0,
+    "pourHits": 0,
+    "geyserHits": 0,
+    "pitHits": 0
+   }
+  }
+ },
+ "errs": [],
+ "trimStart": 2.1,
+ "rawDur": 35.2,
+ "speed": 1.09
+}

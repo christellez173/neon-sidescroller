@@ -52,7 +52,7 @@ export class Player {
     this.iframes = 0; this.hurtT = 0;
     this.charge = 0; this.charging = false; this.cool = 0; this.shootPose = 0;
     this.combo = 0; this.slashT = 0; this.slashHit = new Set(); this.comboGrace = 0;
-    this.lockTarget = null; this.alive = true; this.deadT = 0; this.trailT = 0; this.animT = 0;
+    this.lockTarget = null; this.alive = true; this.rideMovers = true; this.rider = null; this.deadT = 0; this.trailT = 0; this.animT = 0;
     // sprite-animation helpers (visual only)
     this.airT = 0; this.landT = 0; this.runEndT = 0; this.airSeg = 0; this.lastAirAt = -9; this.blockT = 0; this.heavyT = 0; this.flashT = 0; this.flashMax = false; this.dustT = 0;
     for (const w of WEAPONS) this.energy[w.id] = w.energy;
@@ -214,24 +214,38 @@ export class Player {
   get canCharge() { return !!(this.save && this.save.chargeShot); }
   /** Spikes: heavy hit (~50% of base max HP), strong knockback up and away, ignores perfect-dodge / lucky-dodge, short i-frames. */
   spikeHit(game) {
+    const lvl = game.level, ty = Math.floor((this.y + this.h - 1) / 24), tx = Math.floor((this.x + this.w / 2) / 24);
+    const slag = lvl.get(tx, ty) === 7 || lvl.get(tx, ty + 1) === 7;
+    // spikes 50 % of base max HP; the Furnace Hall slag pit 25 % (FURNACE.pit.dmg) — it is a ring-out risk next to boss knockback
+    this.hazardHit(game, slag ? 0.25 : 0.5, slag ? 'SLAG!' : 'SPIKES!', 0, slag ? '#ff8a1a' : '#ff3050');
+  }
+  /**
+   * Environmental hazard hit (spikes, slag pit, Furnace Hall vents / pour / geysers): frac x BASE max HP x dmgTaken
+   * (so it scales like spikes), respects i-frames, ignores perfect/lucky dodge, knocks you clear. dir 0 = away from the hazard tiles.
+   */
+  hazardHit(game, frac, label, dir = 0, color = '#ff3050') {
+    if (this.iframes > 0 || this.state === S.DEAD || !this.alive) return false;
     const c = center(this);
-    const dmg = Math.max(1, Math.round(PLAYER.maxHp * 0.5 * this.st.dmgTaken));
+    const dmg = Math.max(1, Math.round(PLAYER.maxHp * frac * this.st.dmgTaken));
     this.hp -= dmg; this.iframes = 0.9; this.hurtT = PLAYER.hurtTime; this.trailDelay = 0.7;
-    // knock up and toward the nearest spike-free side of the spike patch (so you get thrown clear, not deeper in)
-    const lvl = game.level, T = 24, pcx = this.x + this.w / 2;
-    const ty = Math.floor((this.y + this.h - 1) / T), tcx = Math.floor(pcx / T);
-    let l = tcx, r = tcx;
-    if (lvl.get(tcx, ty) === 2) { while (lvl.get(l - 1, ty) === 2) l--; while (lvl.get(r + 1, ty) === 2) r++; }
-    const dl = pcx - l * T, dr = (r + 1) * T - pcx;
-    const dir = Math.abs(dl - dr) < 2 ? -this.facing : (dl < dr ? -1 : 1);
-    this.vx = dir * 260; this.vy = -PHYS.jumpVel * 0.95;
+    if (!dir) {
+      // knock up and toward the nearest hazard-free side of the spike / slag patch (so you get thrown clear, not deeper in)
+      const lvl = game.level, T = 24, pcx = this.x + this.w / 2, hz = (t) => t === 2 || t === 7;
+      const ty = Math.floor((this.y + this.h - 1) / T), tcx = Math.floor(pcx / T);
+      let l = tcx, r = tcx;
+      if (hz(lvl.get(tcx, ty))) { while (hz(lvl.get(l - 1, ty))) l--; while (hz(lvl.get(r + 1, ty))) r++; }
+      const dl = pcx - l * T, dr = (r + 1) * T - pcx;
+      dir = Math.abs(dl - dr) < 2 ? -this.facing : (dl < dr ? -1 : 1);
+    }
+    this.vx = dir * 260; this.vy = -PHYS.jumpVel * (frac >= 0.5 || label === 'SLAG!' ? 0.95 : 0.7);
     this.action = A.NONE; this.charging = false; this.charge = 0; sfx.chargeHumStop();
     this.setState(S.HURT); this.dashCarry = false;
-    game.fx.stop(0.1); game.fx.shake(0.6); game.fx.screenFlash('#ff2040', 0.35); game.fx.haptic(40);
-    game.fx.text(c.x, this.y - 12, 'SPIKES! -' + dmg, '#ff3050', 11, 0.9);
-    game.fx.burst(c.x, this.y + this.h, '#ff3050', 14, 200, 0.4, 2);
+    game.fx.stop(0.1); game.fx.shake(frac >= 0.25 ? 0.6 : 0.4); game.fx.screenFlash(color, 0.35); game.fx.haptic(40);
+    game.fx.text(c.x, this.y - 12, label + ' -' + dmg, color, 11, 0.9);
+    game.fx.burst(c.x, this.y + this.h, color, 14, 200, 0.4, 2);
     sfx.spike(); sfx.hurt();
     if (this.hp <= 0) this.die(game, false);
+    return true;
   }
 
   _hazards(game) {
